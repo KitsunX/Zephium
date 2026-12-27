@@ -20,6 +20,7 @@ mod extension_store;
 mod favicon_probe;
 mod favicons;
 mod fullscreen;
+mod groups;
 mod history;
 mod history_list;
 mod https_first;
@@ -915,6 +916,29 @@ impl Shell {
                 before,
             } => {
                 let _ = self.operation_set_tab_essential(id, essential, before);
+            }
+            Command::AddToNewGroup { tabs, color } => {
+                let _ = self.operation_add_to_new_group(tabs, color);
+            }
+            Command::AddToExistingGroup { tabs, group } => {
+                let _ = self.operation_add_to_existing_group(tabs, group);
+            }
+            Command::RemoveFromGroup { tabs } => {
+                let _ = self.operation_remove_from_group(tabs);
+            }
+            Command::Ungroup { group } => {
+                let _ = self.operation_ungroup(group);
+            }
+            Command::SetTabGroupVisuals {
+                group,
+                title,
+                color,
+                collapsed,
+            } => {
+                let _ = self.operation_set_tab_group_visuals(group, title, color, collapsed);
+            }
+            Command::MoveGroupTo { group, before } => {
+                let _ = self.operation_move_group_to(group, before);
             }
             Command::KeepSite(id) => {
                 let _ = self.operation_keep_site(&id);

@@ -444,6 +444,34 @@ pub enum Command {
         essential: bool,
         before: Option<ItemId>,
     },
+    /// Native tab groups: wraps the chosen tabs in a new group node inserted
+    /// in sidebar order (Chromium `AddToNewGroup`).
+    AddToNewGroup {
+        tabs: Vec<ItemId>,
+        color: u8,
+    },
+    AddToExistingGroup {
+        tabs: Vec<ItemId>,
+        group: ItemId,
+    },
+    RemoveFromGroup {
+        tabs: Vec<ItemId>,
+    },
+    Ungroup {
+        group: ItemId,
+    },
+    /// Chromium `ChangeTabGroupVisuals`: each field optional; an empty title
+    /// clears a custom name.
+    SetTabGroupVisuals {
+        group: ItemId,
+        title: Option<String>,
+        color: Option<u8>,
+        collapsed: Option<bool>,
+    },
+    MoveGroupTo {
+        group: ItemId,
+        before: Option<ItemId>,
+    },
     /// Keeps one of onboarding's catalog sites, named by its catalog id.
     KeepSite(String),
     /// Lets go of a catalog site onboarding kept, named by its catalog id.

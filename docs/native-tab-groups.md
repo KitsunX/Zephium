@@ -45,8 +45,15 @@ Tab groups reuse that container mechanism:
       group), `remove_from_group` (tabs land after the group, empty group is
       removed), `ungroup`, `set_group_visuals` (trimmed title, colour clamp,
       collapsed), `move_group_before`; 9 unit tests.
-- [ ] Shell wiring: `Command`s and operations for the above + `plugin_call`-free
-      API for the frame.
+- [x] Shell wiring: `Command::{AddToNewGroup, AddToExistingGroup,
+      RemoveFromGroup, Ungroup, SetTabGroupVisuals, MoveGroupTo}` (`api.rs`),
+      handlers in `shell/groups.rs` over the core operations with focused
+      profile/space scope checks (`Shell::group_in_focused_scope` in `scope.rs`),
+      actor operation tracking; 4 shell tests (projection shows the group node
+      with its children in order, visuals clamp/clear, add/remove/ungroup keep
+      tabs open and drop empty groups, unknown ids rejected).
+- [ ] Desktop API: `#[tauri::command]` wrappers + regenerated TypeScript
+      bindings for the group commands.
 - [ ] Sidebar UI: `GroupRow.svelte` header (pill, colour dot, chevron, rename,
       colour menu), member indentation, collapse hides children only.
 - [ ] Drag & drop: drag a tab into/out of a group node, drag a whole group

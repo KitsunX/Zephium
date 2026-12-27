@@ -21,6 +21,19 @@ impl Shell {
                 essential,
                 before,
             } => self.operation_set_tab_essential(id, essential, before),
+            Command::AddToNewGroup { tabs, color } => self.operation_add_to_new_group(tabs, color),
+            Command::AddToExistingGroup { tabs, group } => {
+                self.operation_add_to_existing_group(tabs, group)
+            }
+            Command::RemoveFromGroup { tabs } => self.operation_remove_from_group(tabs),
+            Command::Ungroup { group } => self.operation_ungroup(group),
+            Command::SetTabGroupVisuals {
+                group,
+                title,
+                color,
+                collapsed,
+            } => self.operation_set_tab_group_visuals(group, title, color, collapsed),
+            Command::MoveGroupTo { group, before } => self.operation_move_group_to(group, before),
             Command::KeepSite(id) => self.operation_keep_site(&id),
             Command::ReleaseSite(id) => self.operation_release_site(&id),
             Command::RenameFocusedProfile(name) => self.operation_rename_focused_profile(&name),

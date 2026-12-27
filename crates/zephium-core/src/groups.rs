@@ -26,6 +26,28 @@ fn in_today(placement: Placement) -> bool {
     )
 }
 
+/// Same limits as folder names: no control or bidi-override characters and
+/// at most `MAX_SESSION_NAME_CHARS`, so a stored session stays admissible.
+fn clean_group_title(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(
+                    *c,
+                    '\u{061c}'
+                        | '\u{200e}'
+                        | '\u{200f}'
+                        | '\u{202a}'..='\u{202e}'
+                        | '\u{2066}'..='\u{2069}'
+                )
+        })
+        .take(crate::session::MAX_SESSION_NAME_CHARS)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 impl Items {
     /// Depth-first sidebar order of every node under `placement`.
     fn order_map(&self, placement: Placement) -> HashMap<ItemId, usize> {
@@ -85,9 +107,7 @@ impl Items {
                         merged_groups.push(parent);
                     }
                     for &child in self.children(parent) {
-                        if self.get(child).and_then(Item::tab).is_none() {
-                            return None;
-                        }
+                        self.get(child).and_then(Item::tab)?;
                         chosen.insert(child);
                     }
                 }
@@ -374,7 +394,7 @@ impl Items {
         };
         if let Some(title) = title {
             state.title = title
-                .map(|title| title.trim().to_owned())
+                .map(|title| clean_group_title(&title))
                 .filter(|title| !title.is_empty());
         }
         if let Some(color) = color {

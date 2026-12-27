@@ -54,6 +54,39 @@ impl Shell {
             .is_some_and(|win| self.item_in_scope(id, win.profile, win.space))
     }
 
+    /// A group is a container, not a tab: it passes the same profile/space
+    /// authorization boundary as a tab, but in the focused space's Today
+    /// section only (groups never live in Essentials or a mini window).
+    pub(super) fn group_in_focused_scope(&self, id: ItemId) -> bool {
+        let Some(window) = self.windows.focused() else {
+            return false;
+        };
+        if self.profile_deletion_quarantines(window.profile) {
+            return false;
+        }
+        if self
+            .spaces
+            .get(window.space)
+            .is_none_or(|candidate| candidate.profile != window.profile)
+        {
+            return false;
+        }
+        let Some(item) = self
+            .items
+            .get(id)
+            .filter(|item| matches!(item.kind, zephium_core::item::ItemKind::Group(_)))
+        else {
+            return false;
+        };
+        matches!(
+            item.placement,
+            Placement::Space {
+                space,
+                section: SpaceSection::Today,
+            } if space == window.space
+        )
+    }
+
     pub(super) fn pane_in_scope(&self, tree: &Pane, profile: ProfileId, space: SpaceId) -> bool {
         let tabs = tree.tabs();
         tabs.len() <= MAX_VISIBLE_PANES

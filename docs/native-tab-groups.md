@@ -81,6 +81,20 @@ Tab groups reuse that container mechanism:
       (`tabGroupNewTab`, `tabGroupClose`); GroupRow gains a hover `+` button and
       New tab / Close group editor actions. Tests: core groups 11 (incl. at_end
       and empty-group drop), shell groups 7, core lib 553, desktop lib 469.
+- [~] Drag & drop (tabs into/out of/between groups): `Items::move_tab_beside`
+      drives grouped drops through the existing sidebar reorder path
+      (`SetTabEssential` with `essential: false` calls it): dropping before a
+      grouped member joins that group at the member's position (from root or
+      another group), dropping before a root item or the group node keeps the
+      tab at root (extracting it), `None` appends at root end; an emptied source
+      group disappears, and `move_tab_to_root` now prunes an emptied group too.
+      RowDrag/Reorder: a group header row's drop slot resolves to the group id
+      (`data-tab-group`) so the core decides; releasing directly on a header
+      calls the new `join` hook → `tabGroupAdd`. Tests: core groups 13, shell
+      groups 8, core lib 555, app lib 948.
+      Still open: dragging a whole group header in the UI (`Command::MoveGroupTo`
+      exists, header drag not wired), drop-target highlight/preview, collapsed
+      group hover auto-expand, cross-window group drag.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

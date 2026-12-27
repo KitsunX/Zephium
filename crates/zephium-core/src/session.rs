@@ -69,6 +69,15 @@ pub enum PersistedKind {
     Folder {
         name: String,
     },
+    /// A tab group node: its children are the member tabs.
+    Group {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default)]
+        color: u8,
+        #[serde(default)]
+        collapsed: bool,
+    },
     Tab {
         url: String,
         title: String,
@@ -208,6 +217,11 @@ fn collect(items: &Items, placement: Placement, out: &mut Vec<PersistedItem>) {
         };
         let kind = match &item.kind {
             ItemKind::Folder { name } => PersistedKind::Folder { name: name.clone() },
+            ItemKind::Group(group) => PersistedKind::Group {
+                title: group.title.clone(),
+                color: group.color,
+                collapsed: group.collapsed,
+            },
             ItemKind::Tab(tab) => match tab.content {
                 // The document a source tab shows lives in memory only.
                 TabContent::BrowserOwned(BrowserOwnedTab::Source) => return,
@@ -309,6 +323,20 @@ pub fn restore(state: SessionState) -> Restored {
             PersistedKind::Folder { name } => ItemKind::Folder {
                 name: bounded_name(&name, "Folder"),
             },
+            PersistedKind::Group {
+                title,
+                color,
+                collapsed,
+            } => {
+                let title = title
+                    .map(|title| bounded_name(&title, "Group"))
+                    .filter(|title| !title.is_empty());
+                ItemKind::Group(crate::item::GroupState {
+                    title,
+                    color: color.min(crate::item::TAB_GROUP_COLOR_COUNT - 1),
+                    collapsed,
+                })
+            }
             PersistedKind::Tab {
                 url,
                 title,

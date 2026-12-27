@@ -249,7 +249,35 @@ impl TabState {
 #[derive(Clone, Debug)]
 pub enum ItemKind {
     Folder { name: String },
+    /// A tab group: a container whose children are its member tabs. Mirrors
+    /// Chromium's `TabGroupTabCollection` — membership is the tree, not a
+    /// side table.
+    Group(GroupState),
     Tab(TabState),
+}
+
+/// Colours of the Chromium `TabGroupColorId` palette (grey, blue, red,
+/// yellow, green, pink, purple, cyan, orange). Values are persisted, never
+/// renumbered.
+pub const TAB_GROUP_COLOR_COUNT: u8 = 9;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupState {
+    /// `None` keeps the group's automatic (unnamed) header state.
+    pub title: Option<String>,
+    /// Index into [`TAB_GROUP_COLOR_COUNT`] colours.
+    pub color: u8,
+    pub collapsed: bool,
+}
+
+impl GroupState {
+    pub fn new(color: u8) -> Self {
+        Self {
+            title: None,
+            color: color.min(TAB_GROUP_COLOR_COUNT - 1),
+            collapsed: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -264,14 +292,14 @@ impl Item {
     pub fn tab(&self) -> Option<&TabState> {
         match &self.kind {
             ItemKind::Tab(t) => Some(t),
-            ItemKind::Folder { .. } => None,
+            ItemKind::Folder { .. } | ItemKind::Group(_) => None,
         }
     }
 
     pub(crate) fn tab_mut(&mut self) -> Option<&mut TabState> {
         match &mut self.kind {
             ItemKind::Tab(t) => Some(t),
-            ItemKind::Folder { .. } => None,
+            ItemKind::Folder { .. } | ItemKind::Group(_) => None,
         }
     }
 }

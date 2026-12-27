@@ -632,6 +632,13 @@ pub enum SidebarSectionView {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SidebarNodeKindView {
     Folder { name: String },
+    /// A tab group header. Member tabs are its children in the sidebar tree;
+    /// `title: None` renders an unnamed group.
+    Group {
+        title: Option<String>,
+        color: u8,
+        collapsed: bool,
+    },
     Tab { tab_id: String },
 }
 

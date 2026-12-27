@@ -1841,6 +1841,9 @@ fn admissible_session(session: &SessionState) -> bool {
             .all(|space| space.name.len() <= MAX_NAME_BYTES)
         && session.items.iter().all(|item| match &item.kind {
             PersistedKind::Folder { name } => name.len() <= MAX_NAME_BYTES,
+            PersistedKind::Group { title, .. } => {
+                title.as_ref().is_none_or(|title| title.len() <= MAX_NAME_BYTES)
+            }
             PersistedKind::Tab {
                 url, title, zoom, ..
             } => {

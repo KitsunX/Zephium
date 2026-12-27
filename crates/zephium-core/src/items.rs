@@ -151,7 +151,7 @@ impl Items {
         match item.parent {
             Some(parent) => {
                 let ok = self.items.get(&parent).is_some_and(|p| {
-                    matches!(p.kind, ItemKind::Folder { .. }) && p.placement == item.placement
+                    matches!(p.kind, ItemKind::Folder { .. } | ItemKind::Group(_)) && p.placement == item.placement
                 });
                 if !ok {
                     return false;

@@ -3167,7 +3167,7 @@ export type SidebarMenuExtension = {
  *  into [`ItemsState::tabs`]. The node id and tab id intentionally match, but
  *  the explicit reference keeps consumers from inferring that invariant.
  */
-export type SidebarNodeKindView = { type: "folder"; name: string } | { type: "tab"; tab_id: string };
+export type SidebarNodeKindView = { type: "folder"; name: string } | { type: "group"; title: string | null; color: number; collapsed: boolean } | { type: "tab"; tab_id: string };
 
 /**
  *  One pre-order entry in the focused sidebar tree. Parents always precede

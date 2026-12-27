@@ -89,6 +89,11 @@ impl Hub {
                     PersistedKind::Folder { name } => {
                         ("folder", Some(name.as_str()), None, None, 1.0)
                     }
+                    PersistedKind::Group { .. } => {
+                        return Err(invalid_data(
+                            "legacy session writer cannot encode tab groups",
+                        ));
+                    }
                     PersistedKind::Tab {
                         url, title, zoom, ..
                     } => ("tab", None, Some(url.as_str()), Some(title.as_str()), *zoom),

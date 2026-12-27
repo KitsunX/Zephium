@@ -368,6 +368,11 @@ impl Shell {
         let id_string = id.to_string();
         let kind = match &item.kind {
             ItemKind::Folder { name } => SidebarNodeKindView::Folder { name: name.clone() },
+            ItemKind::Group(group) => SidebarNodeKindView::Group {
+                title: group.title.clone(),
+                color: group.color,
+                collapsed: group.collapsed,
+            },
             ItemKind::Tab(tab) => {
                 projection.tab_ids.insert(id);
                 projection
@@ -385,7 +390,7 @@ impl Shell {
             kind,
         });
 
-        if matches!(item.kind, ItemKind::Folder { .. }) {
+        if matches!(item.kind, ItemKind::Folder { .. } | ItemKind::Group(_)) {
             for child in items.children(id) {
                 self.project_sidebar_node(
                     items,

@@ -451,7 +451,7 @@ impl Shell {
                     .with_audio(tab.audio.muted, tab.audio.shown()),
                 );
             }
-            ItemKind::Folder { .. } => {
+            ItemKind::Folder { .. } | ItemKind::Group(_) => {
                 for &child in self.items.children(id) {
                     self.append_extension_node_tabs(
                         child,

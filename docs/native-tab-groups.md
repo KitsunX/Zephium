@@ -145,6 +145,18 @@ Tab groups reuse that container mechanism:
       en/ru. Verified: typecheck 0/0, eslint/stylelint/prettier clean,
       TabSelection component tests 24 passed, sidebar-model 6 passed.
       Not yet: auto-opening the editor after creating a group from the menu.
+- [x] Живая сборка/старт (2026-12-27): `pnpm --dir frame run build` (1.29s) +
+      `tauri build --debug --no-bundle --config tauri.dev.conf.json` (MSVC,
+      `CARGO_BUILD_TARGET=x86_64-pc-windows-msvc`, 2m18s warm) →
+      `target/x86_64-pc-windows-msvc/debug/zephium-desktop.exe`. Запуск под
+      изолированным identifier `app.zephium.dev`: PID жив, `MainWindowTitle =
+      Zephium`, дочерние `msedgewebview2`, создан профиль
+      `%APPDATA%/app.zephium.dev` (`meta.sqlite`, `web-content`);
+      закрыт через `CloseMainWindow`. Профиль/бинарь владельца
+      (`app.zephium`, `%LOCALAPPDATA%/Zephium`) не изменены. В debug-профиле
+      `zephium.log` не появился — лог-путь проверить отдельно.
+      Не проверено интерактивно: создание групп, drag, рестарт сессии с
+      группами, установка release-сборки.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

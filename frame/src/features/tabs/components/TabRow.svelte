@@ -71,6 +71,7 @@
   data-motion-key={`tab:${tab.id}`}
   data-plate
   data-zephium-tab-id={tab.id}
+  data-depth={depth}
   data-zephium-tab-url={tab.url ?? ""}
   data-zephium-projection-revision={tab.projection_revision}
   data-audio-host

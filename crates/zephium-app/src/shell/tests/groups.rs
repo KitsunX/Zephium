@@ -316,6 +316,72 @@ fn a_drop_before_a_group_member_joins_that_group_and_dropping_out_extracts() {
 }
 
 #[test]
+fn move_group_reorders_whole_groups_before_other_groups_and_root_tabs() {
+    let (mut shell, screen, tabs) = three_tabs();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[0]],
+                color: 1,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let (first_id, ..) = projected_group(&last(&screen));
+    let first = ItemId::parse(&first_id).unwrap();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[1]],
+                color: 2,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let screen_state = last(&screen);
+    let second_node = screen_state
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.kind, SidebarNodeKindView::Group { .. }))
+        .map(|node| node.id.clone())
+        .find(|id| *id != first_id)
+        .expect("second group");
+    let second = ItemId::parse(&second_node).unwrap();
+    // Move the first group before the second group node.
+    assert_ne!(
+        shell
+            .handle_operation(Command::MoveGroupTo {
+                group: first,
+                before: Some(second),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    // Then before the remaining root tab.
+    assert_ne!(
+        shell
+            .handle_operation(Command::MoveGroupTo {
+                group: first,
+                before: Some(tabs[2]),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let roots = shell
+        .items
+        .roots(shell.items.get(tabs[2]).unwrap().placement)
+        .to_vec();
+    let at = roots.iter().position(|id| *id == first).unwrap();
+    let tab_at = roots.iter().position(|id| *id == tabs[2]).unwrap();
+    assert!(
+        at < tab_at,
+        "group sits before the root tab it was dropped on"
+    );
+    assert_eq!(shell.items.children(first), &[tabs[0]]);
+    assert_eq!(shell.items.children(second), &[tabs[1]]);
+}
+
+#[test]
 fn operations_on_foreign_items_are_rejected_and_leave_the_tree_untouched() {
     let (mut shell, _screen, tabs) = three_tabs();
     let unknown = ItemId::generate();

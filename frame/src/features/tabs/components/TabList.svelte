@@ -19,6 +19,8 @@
   import { untrack } from "svelte";
   import { ListMotion } from "$shared/lib/list-motion";
   import { RowDrag } from "$session/row-drag.svelte";
+  import { groupGhost } from "$session/group-drag.svelte";
+  import { tabGroupColor } from "../lib/group-colors";
   import { favicons } from "$domain/favicons";
   import DragMark from "$shared/ui/DragMark";
   import { IS_MAC } from "$shared/platform";
@@ -105,6 +107,13 @@
   }
 
   const modified = (event: MouseEvent) => selectable && isSelectionModifier(event, IS_MAC);
+
+  // The group header's drag card is lifted out of the column too, so the
+  // sidebar's own transforms never become its frame of reference.
+  function lift(node: HTMLElement) {
+    document.body.append(node);
+    return { destroy: () => node.remove() };
+  }
 
   const drag = new RowDrag({
     list: () => list,
@@ -341,7 +350,50 @@
     title={held?.title}
   />{/if}
 
+{#if groupGhost() !== null}
+  {@const heldGroup = groupGhost()!}
+  <div
+    use:lift
+    class="group-drag-card"
+    style:transform={`translate3d(${heldGroup.x - 16}px, ${heldGroup.y - 16}px, 0)`}
+    aria-hidden="true"
+  >
+    <span
+      class="group-drag-pill"
+      style:background={tabGroupColor(heldGroup.color).base}
+      style:color={tabGroupColor(heldGroup.color).ink}>{heldGroup.label}</span
+    >
+  </div>
+{/if}
+
 <style>
+  .group-drag-card {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 50;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .group-drag-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-capsule);
+    box-shadow: var(--shadow-float);
+    font-size: var(--sidebar-row-text, 13px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  :global([data-group-drop="before"]) {
+    box-shadow: inset 0 2px 0 0 var(--color-accent);
+  }
+
+  :global([data-group-drop="after"]) {
+    box-shadow: inset 0 -2px 0 0 var(--color-accent);
+  }
+
   .tab-list {
     padding-inline: var(--sidebar-inset);
     padding-block: 2px;

@@ -1,9 +1,11 @@
 <script lang="ts">
   import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+  import { onDestroy } from "svelte";
   import { commands } from "$shared/ipc/bindings";
   import { settle } from "$domain/operations";
   import Icon from "$shared/ui/Icon";
   import { TAB_GROUP_COLORS, tabGroupColor } from "../lib/group-colors";
+  import * as groupDrag from "$session/group-drag.svelte";
 
   let {
     groupId,
@@ -36,8 +38,128 @@
     if (editing) titleInput?.focus();
   });
 
+  onDestroy(() => finishDrag(false));
+
+  let drag: { x: number; y: number; pointer: number; armed: boolean } | null = null;
+  let dropBefore: string | null = null;
+  let dropMark: HTMLElement | null = null;
+  let suppressClick = false;
+
+  function clearDropMark() {
+    if (dropMark !== null) {
+      delete dropMark.dataset.groupDrop;
+      dropMark = null;
+    }
+  }
+
+  /** Root-level rows a whole group can be dropped beside: other group headers
+   *  and top-level tabs, in on-screen order. */
+  function rootRows(): { el: HTMLElement; id: string; top: number; middle: number }[] {
+    const rows: { el: HTMLElement; id: string; top: number; middle: number }[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('[data-motion-key][data-depth="0"]')) {
+      if (el.getClientRects().length === 0) continue;
+      if (el.dataset.tabGroup === groupId) continue;
+      const id = el.dataset.tabGroup ?? el.dataset.zephiumTabId ?? null;
+      if (id === null) continue;
+      const rect = el.getBoundingClientRect();
+      rows.push({ el, id, top: rect.top, middle: rect.top + rect.height / 2 });
+    }
+    return rows.sort((a, b) => a.top - b.top);
+  }
+
+  function dropPoint(y: number): {
+    before: string | null;
+    mark: HTMLElement | null;
+    after: boolean;
+  } {
+    const rows = rootRows();
+    let index = 0;
+    for (const row of rows) {
+      if (row.middle <= y) index += 1;
+    }
+    if (index < rows.length)
+      return { before: rows[index]!.id, mark: rows[index]!.el, after: false };
+    const last = rows.at(-1);
+    return { before: null, mark: last?.el ?? null, after: last !== undefined };
+  }
+
+  function detachDragListeners() {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragUp);
+    window.removeEventListener("pointercancel", onDragCancel);
+    window.removeEventListener("keydown", onDragKey, true);
+    window.removeEventListener("blur", onDragCancel);
+  }
+
+  function finishDrag(commit: boolean) {
+    if (drag === null) return;
+    const armed = drag.armed;
+    const before = dropBefore;
+    drag = null;
+    dropBefore = null;
+    clearDropMark();
+    detachDragListeners();
+    if (!armed) return;
+    document.body.style.cursor = "";
+    groupDrag.end();
+    suppressClick = true;
+    setTimeout(() => {
+      suppressClick = false;
+    }, 200);
+    if (commit) void groupDrag.move(groupId, before);
+  }
+
+  function onDragMove(event: PointerEvent) {
+    if (drag === null || event.pointerId !== drag.pointer) return;
+    if (!drag.armed) {
+      if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) <= 4) return;
+      drag.armed = true;
+      groupDrag.show(groupId, label, color, event.clientX, event.clientY);
+      document.body.style.cursor = "grabbing";
+    }
+    groupDrag.follow(event.clientX, event.clientY);
+    const point = dropPoint(event.clientY);
+    dropBefore = point.before;
+    clearDropMark();
+    if (point.mark !== null) {
+      point.mark.dataset.groupDrop = point.after ? "after" : "before";
+      dropMark = point.mark;
+    }
+  }
+
+  function onDragUp(event: PointerEvent) {
+    if (drag === null || event.pointerId !== drag.pointer) return;
+    finishDrag(true);
+  }
+
+  function onDragCancel() {
+    finishDrag(false);
+  }
+
+  function onDragKey(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishDrag(false);
+  }
+
+  function onHeaderPointerDown(event: PointerEvent) {
+    if (event.button !== 0 || editing) return;
+    if (drag !== null) finishDrag(false);
+    drag = { x: event.clientX, y: event.clientY, pointer: event.pointerId, armed: false };
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragUp);
+    window.addEventListener("pointercancel", onDragCancel);
+    window.addEventListener("keydown", onDragKey, true);
+    window.addEventListener("blur", onDragCancel);
+  }
+
   function toggle() {
     if (editing) return;
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
     void settle(commands.tabGroupSetVisuals(groupId, null, null, !collapsed));
   }
 
@@ -100,7 +222,7 @@
 
 <svelte:window onpointerdown={editing ? onWindowPointerDown : undefined} />
 
-<li class={className} data-motion-key={motionKey} data-tab-group={groupId}>
+<li class={className} data-motion-key={motionKey} data-tab-group={groupId} data-depth={depth}>
   <div class="group-head">
     <button
       type="button"
@@ -111,6 +233,7 @@
       title={label}
       onclick={toggle}
       oncontextmenu={openEditor}
+      onpointerdown={onHeaderPointerDown}
     >
       <span class="group-pill" style:background={palette.base} style:color={palette.ink}>
         <span class="group-chevron" data-expanded={!collapsed}>

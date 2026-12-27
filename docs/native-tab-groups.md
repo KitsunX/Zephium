@@ -92,9 +92,22 @@ Tab groups reuse that container mechanism:
       (`data-tab-group`) so the core decides; releasing directly on a header
       calls the new `join` hook → `tabGroupAdd`. Tests: core groups 13, shell
       groups 8, core lib 555, app lib 948.
-      Still open: dragging a whole group header in the UI (`Command::MoveGroupTo`
-      exists, header drag not wired), drop-target highlight/preview, collapsed
+      Still open: drop-target highlight/preview for tabs into headers, collapsed
       group hover auto-expand, cross-window group drag.
+- [~] Whole-group drag in the UI (`frame`): `GroupRow` header drag with a 4px
+      arm threshold (same as `RowDrag`), visual-only pill ghost
+      (`session/group-drag.svelte.ts`, lifted to body), geometric root-slot
+      resolution against other group headers and `data-depth="0"` tab rows
+      (TabRow now exposes `data-depth`), insertion marker before/after the
+      target row, commit via `Command::MoveGroupTo { group, before }` on
+      release, cancel on Escape/pointercancel/blur with no model mutation, and
+      click suppression after a drag so collapse does not toggle. Tests: shell
+      groups 9 (new: move group before another group and before a root tab);
+      frame: svelte-check 0/0, eslint/stylelint/prettier clean, vitest 6.
+      Gaps vs Chromium: expanded groups are not temporarily collapsed during a
+      header drag (no model mutation before release, so nothing to restore);
+      folders are not root drop targets; modifier-based multi-tab group drag
+      and cross-window detachment remain open.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

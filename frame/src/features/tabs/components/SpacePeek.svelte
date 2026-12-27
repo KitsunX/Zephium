@@ -43,7 +43,9 @@
       const row =
         node.kind.type === "folder"
           ? { key: node.id, depth, folder: node.kind.name, tab: null }
-          : { key: node.id, depth, folder: null, tab: byId[node.kind.tab_id] ?? null };
+          : node.kind.type === "group"
+            ? { key: node.id, depth, folder: node.kind.title ?? "Group", tab: null }
+            : { key: node.id, depth, folder: null, tab: byId[node.kind.tab_id] ?? null };
       if (row.folder === null && row.tab === null) continue;
       (node.section === "pinned" ? pinned : open).push(row);
     }

@@ -20,10 +20,21 @@ export type SidebarTabEntry = {
   depth: number;
 };
 
-export type SidebarEntry = SidebarFolderEntry | SidebarTabEntry;
+/** A native tab group: a container row whose children are its member tabs. */
+export type SidebarGroupEntry = {
+  kind: "group";
+  key: string;
+  node: SidebarNodeView & {
+    kind: { type: "group"; title: string | null; color: number; collapsed: boolean };
+  };
+  depth: number;
+};
+
+export type SidebarEntry = SidebarFolderEntry | SidebarTabEntry | SidebarGroupEntry;
 
 export type SidebarDisplayUnit =
   | SidebarFolderEntry
+  | SidebarGroupEntry
   | SidebarTabEntry
   | {
       kind: "split";
@@ -83,7 +94,7 @@ export function sidebarTree(
   const admittedTabs = new Set<string>();
   const admittedNodes = new Map<
     string,
-    { depth: number; section: SidebarSectionView; folder: boolean }
+    { depth: number; section: SidebarSectionView; container: boolean }
   >();
 
   for (const node of nodes) {
@@ -92,7 +103,7 @@ export function sidebarTree(
     let depth = 0;
     if (node.parent_id !== null) {
       const parent = admittedNodes.get(node.parent_id);
-      if (parent === undefined || !parent.folder || parent.section !== node.section) continue;
+      if (parent === undefined || !parent.container || parent.section !== node.section) continue;
       depth = parent.depth + 1;
       if (depth > 64) continue;
     }
@@ -104,7 +115,19 @@ export function sidebarTree(
         node: node as SidebarFolderEntry["node"],
         depth,
       };
-      admittedNodes.set(node.id, { depth, section: node.section, folder: true });
+      admittedNodes.set(node.id, { depth, section: node.section, container: true });
+      tree[node.section].push(entry);
+      continue;
+    }
+
+    if (node.kind.type === "group") {
+      const entry: SidebarGroupEntry = {
+        kind: "group",
+        key: `group:${node.id}`,
+        node: node as SidebarGroupEntry["node"],
+        depth,
+      };
+      admittedNodes.set(node.id, { depth, section: node.section, container: true });
       tree[node.section].push(entry);
       continue;
     }
@@ -112,7 +135,7 @@ export function sidebarTree(
     const tab = tabsById.get(node.kind.tab_id);
     if (tab === undefined || admittedTabs.has(tab.id)) continue;
     const entry = tabEntry(node as SidebarTabEntry["node"], tab, depth, entries);
-    admittedNodes.set(node.id, { depth, section: node.section, folder: false });
+    admittedNodes.set(node.id, { depth, section: node.section, container: false });
     admittedTabs.add(tab.id);
     tree[node.section].push(entry);
   }
@@ -193,6 +216,12 @@ export function collapsedSidebarUnits(
     const unit = units[index]!;
     while (ancestors.length && ancestors[ancestors.length - 1]! >= unit.depth) ancestors.pop();
     if (ancestors.length) hidden.add(unit.key);
+    // A collapsed group hides every member row, as Chromium's TabContainer
+    // does; the header itself stays visible and the tabs stay open.
+    if (unit.kind === "group" && unit.node.kind.collapsed) {
+      ancestors.push(unit.depth);
+      continue;
+    }
     if (unit.kind !== "folder" || !folded.has(unit.key)) continue;
     let hasActive = false;
     for (let childIndex = index + 1; childIndex < units.length; childIndex++) {

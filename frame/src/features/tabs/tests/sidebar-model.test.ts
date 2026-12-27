@@ -86,6 +86,39 @@ describe("authoritative sidebar model", () => {
     expect([...collapsedSidebarUnits(units, new Set(["folder:left"]), null)]).toEqual(["tab:a"]);
   });
 
+  it("admits a native tab group as a container and hides its members only while collapsed", () => {
+    const nodes: SidebarNodeView[] = [
+      {
+        id: "g",
+        parent_id: null,
+        section: "today",
+        kind: { type: "group", title: "Work", color: 2, collapsed: true },
+      },
+      tabNode("a", "today", "g"),
+      tabNode("b", "today", "g"),
+      tabNode("c"),
+    ];
+    const tree = sidebarTree(nodes, [tab("a"), tab("b"), tab("c")]);
+    expect(tree.today.map((entry) => [entry.kind, entry.key, entry.depth])).toEqual([
+      ["group", "group:g", 0],
+      ["tab", "tab:a", 1],
+      ["tab", "tab:b", 1],
+      ["tab", "tab:c", 0],
+    ]);
+    const units = sidebarDisplayUnits("today", tree.today, null);
+    expect([...collapsedSidebarUnits(units, new Set(), null)].sort()).toEqual(["tab:a", "tab:b"]);
+
+    const expanded = sidebarTree(
+      nodes.map((node) =>
+        node.kind.type === "group" ? { ...node, kind: { ...node.kind, collapsed: false } } : node,
+      ),
+      [tab("a"), tab("b"), tab("c")],
+    );
+    expect([
+      ...collapsedSidebarUnits(sidebarDisplayUnits("today", expanded.today, null), new Set(), null),
+    ]).toEqual([]);
+  });
+
   it("fails a cross-section or unknown split back to independent rows", () => {
     const tree = sidebarTree([tabNode("a", "pinned"), tabNode("b")], [tab("a"), tab("b")]);
     expect(

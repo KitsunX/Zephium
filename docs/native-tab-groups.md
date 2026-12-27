@@ -57,8 +57,17 @@ Tab groups reuse that container mechanism:
       commands (`CallerPolicy::Main`, bounded canonical ULID ids, title size cap),
       registered in `collect_commands!`; TypeScript bindings regenerated
       (`tabGroupCreate` … `tabGroupMove`). desktop 469 tests pass, clippy clean.
-- [ ] Sidebar UI: `GroupRow.svelte` header (pill, colour dot, chevron, rename,
-      colour menu), member indentation, collapse hides children only.
+- [x] Sidebar UI (first pass): `sidebar-model.ts` admits `group` nodes as
+      containers; `collapsedSidebarUnits` hides every member row of a collapsed
+      group (header stays). New `GroupRow.svelte` renders the coloured pill with
+      chevron and ellipsis title (`aria-expanded`, tooltip), left click toggles
+      collapsed via `tabGroupSetVisuals`, right click opens a compact inline
+      editor (title field with Enter/Escape, nine-colour swatch row, Ungroup) that
+      commits on outside click. `group-colors.ts` holds the fixed Chromium
+      `TabGroupColorId` palette order. `SpacePeek` shows groups as rows.
+      svelte-check clean; stylelint/eslint/prettier clean; sidebar-model tests 6.
+      Not yet: member indent bar/underline, new-tab-in-group action, native
+      context menu entries.
 - [ ] Drag & drop: drag a tab into/out of a group node, drag a whole group
       header (with Escape cancel), insert preview.
 - [ ] Session restore tests and interaction tests.

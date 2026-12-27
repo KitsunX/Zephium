@@ -7,6 +7,7 @@
   import type { Snippet } from "svelte";
   import type { TabTileProps } from "../lib/tab-tile";
   import FolderRow from "./FolderRow.svelte";
+  import GroupRow from "./GroupRow.svelte";
   import {
     sidebarDisplayUnits,
     collapsedSidebarUnits,
@@ -63,7 +64,7 @@
   const selectedIds = $derived(selectable ? (selection?.value.ids ?? []) : []);
   const visibleOrder = $derived(
     displayUnits.flatMap((unit) => {
-      if (hiddenUnits.has(unit.key) || unit.kind === "folder") return [];
+      if (hiddenUnits.has(unit.key) || unit.kind === "folder" || unit.kind === "group") return [];
       return unit.kind === "split" ? unit.tabs.map((entry) => entry.tab.id) : [unit.tab.id];
     }),
   );
@@ -241,6 +242,19 @@
           expanded={!folded.has(unit.key) || showsChild(index, unit.depth)}
           ontoggle={() => toggleFolder(unit.key)}
           name={unit.node.kind.name}
+          depth={unit.depth}
+          class={[
+            variant === "essentials" ? "col-span-full" : "",
+            hiddenUnits.has(unit.key) ? "hidden" : "",
+          ].join(" ")}
+        />
+      {:else if unit.kind === "group"}
+        <GroupRow
+          motionKey={unit.key}
+          groupId={unit.node.id}
+          title={unit.node.kind.title}
+          color={unit.node.kind.color}
+          collapsed={unit.node.kind.collapsed}
           depth={unit.depth}
           class={[
             variant === "essentials" ? "col-span-full" : "",

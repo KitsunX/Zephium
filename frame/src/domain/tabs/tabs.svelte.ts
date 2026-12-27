@@ -187,6 +187,21 @@ function tabMenuContext(id: string, mediaOnly = false): TabMenuContext {
     .map(tabOf)
     .filter((candidate) => candidate !== null);
   const at = open.indexOf(id);
+  // Groups at the root of the open strip; the tab's own group is left out of
+  // the "add to existing" list, and `grouped` says whether it has one.
+  const stripGroups = state.nodes
+    .filter(
+      (node) => node.section === "today" && node.parent_id === null && node.kind.type === "group",
+    )
+    .map((node) => ({
+      id: node.id,
+      title: node.kind.type === "group" ? node.kind.title : null,
+    }));
+  const own = state.nodes.find((node) => node.kind.type === "tab" && node.kind.tab_id === id);
+  const ownGroup =
+    own?.parent_id != null && stripGroups.some((group) => group.id === own.parent_id)
+      ? own.parent_id
+      : null;
   return {
     page: (tab?.content ?? "web") === "web" && (tab?.url ?? null) !== null,
     can_split: canSplitWith(id),
@@ -196,6 +211,8 @@ function tabMenuContext(id: string, mediaOnly = false): TabMenuContext {
     muted: tab?.audio?.muted ?? false,
     capture: tab?.capture?.navigation_id ?? null,
     media_only: mediaOnly,
+    groups: stripGroups.filter((group) => group.id !== ownGroup),
+    grouped: ownGroup !== null,
   };
 }
 

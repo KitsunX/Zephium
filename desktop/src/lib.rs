@@ -2740,20 +2740,29 @@ use zephium_core::layout::{MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH};
 #[derive(Default)]
 struct TabMenuTarget(std::sync::Mutex<Option<TabMenuArmed>>);
 
-type TabMenuArmed = (
-    ItemId,
-    Option<zephium_core::ports::engine::NavigationPresentationId>,
-);
+#[derive(Debug)]
+struct TabMenuArmed {
+    id: ItemId,
+    capture: Option<zephium_core::ports::engine::NavigationPresentationId>,
+    /// Colour picked for a group created from this menu; rotates through the
+    /// Chromium palette by the number of groups already in the strip.
+    group_color: u8,
+}
 
 impl TabMenuTarget {
     fn arm(
         &self,
         id: ItemId,
         capture: Option<zephium_core::ports::engine::NavigationPresentationId>,
+        group_color: u8,
     ) -> bool {
         match self.0.lock() {
             Ok(mut slot) => {
-                *slot = Some((id, capture));
+                *slot = Some(TabMenuArmed {
+                    id,
+                    capture,
+                    group_color,
+                });
                 true
             }
             Err(_) => false,
@@ -4698,7 +4707,12 @@ fn execute_tab_menu_action(
     let Some(target) = app.try_state::<TabMenuTarget>() else {
         return rejected_operation();
     };
-    let Some((id, capture)) = target.take() else {
+    let Some(TabMenuArmed {
+        id,
+        capture,
+        group_color,
+    }) = target.take()
+    else {
         return rejected_operation();
     };
     if action == "copyLink" {
@@ -4771,6 +4785,30 @@ fn execute_tab_menu_action(
         ),
         action if action.starts_with(spaces::TAB_MENU_MOVE) => {
             spaces::move_tab(app, id, &action[spaces::TAB_MENU_MOVE.len()..])
+        }
+        "group.new" => dispatch_operation(
+            app,
+            &shell,
+            Command::AddToNewGroup {
+                tabs: vec![id],
+                color: group_color,
+            },
+        ),
+        "group.remove" => {
+            dispatch_operation(app, &shell, Command::RemoveFromGroup { tabs: vec![id] })
+        }
+        action if action.starts_with("group.add.") => {
+            match ItemId::parse(&action["group.add.".len()..]) {
+                Some(group) => dispatch_operation(
+                    app,
+                    &shell,
+                    Command::AddToExistingGroup {
+                        tabs: vec![id],
+                        group,
+                    },
+                ),
+                None => rejected_operation(),
+            }
         }
         _ => rejected_operation(),
     }
@@ -5855,10 +5893,11 @@ fn tab_menu_popup(
         },
         None => None,
     };
+    let group_color = 1 + (context.groups.len() as u8 % 8);
     let Some(target) = app.try_state::<TabMenuTarget>() else {
         return false;
     };
-    if !target.arm(item, capture) {
+    if !target.arm(item, capture, group_color) {
         return false;
     }
     let Ok(menu) = build_tab_menu(&app, context) else {
@@ -6964,6 +7003,9 @@ const TAB_MENU_ACTION_IDS: [&str; 14] = [
     "tabmenu.clearSiteData",
 ];
 const TAB_MENU_CLEAR_SITE_DATA: usize = 13;
+const TAB_MENU_GROUP_NEW: &str = "tabmenu.group.new";
+const TAB_MENU_GROUP_ADD_PREFIX: &str = "tabmenu.group.add.";
+const TAB_MENU_GROUP_REMOVE: &str = "tabmenu.group.remove";
 
 /// What the tab menu can offer for the tab it opens on, as the sidebar sees
 /// it. Only availability: the shell checks every action again.
@@ -6984,6 +7026,18 @@ struct TabMenuContext {
     /// Only what acts on the page's camera, microphone and sound, for the
     /// in-use indicator.
     media_only: bool,
+    /// Other tab groups in this strip, in strip order, for the "Add Tab to
+    /// Existing Group" submenu. The tab's own group is left out.
+    groups: Vec<TabMenuGroup>,
+    /// This tab currently belongs to a group, so it can be removed from it.
+    grouped: bool,
+}
+
+/// One group offered by the tab context menu; only identity and label.
+#[derive(Clone, Debug, Deserialize, specta::Type)]
+struct TabMenuGroup {
+    id: String,
+    title: Option<String>,
 }
 
 /// The collapsed rail puts navigation first, with Home when it has a page.
@@ -7173,6 +7227,54 @@ fn build_tab_menu(
         item(4, "Add to Essentials", context.page)?
     };
     let split = item(6, "Open in Split View", context.can_split)?;
+    let new_group =
+        MenuItemBuilder::with_id(TAB_MENU_GROUP_NEW, menu_text::label("Add Tab to New Group"))
+            .build(handle)?;
+    let add_to_group = if context.groups.is_empty() {
+        None
+    } else {
+        let mut group_items: Vec<Box<dyn tauri::menu::IsMenuItem<tauri::Wry>>> = Vec::new();
+        for group in &context.groups {
+            if ItemId::parse(&group.id).is_none() {
+                continue;
+            }
+            let title = group
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|title| !title.is_empty())
+                .unwrap_or("Unnamed Group");
+            group_items.push(Box::new(
+                MenuItemBuilder::with_id(
+                    format!("{}{}", TAB_MENU_GROUP_ADD_PREFIX, group.id),
+                    menu_text::label(title),
+                )
+                .build(handle)?,
+            ));
+        }
+        if group_items.is_empty() {
+            None
+        } else {
+            let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+                group_items.iter().map(|entry| entry.as_ref()).collect();
+            Some(
+                tauri::menu::SubmenuBuilder::new(
+                    handle,
+                    menu_text::label("Add Tab to Existing Group"),
+                )
+                .items(&refs)
+                .build()?,
+            )
+        }
+    };
+    let remove_group = if context.grouped {
+        Some(
+            MenuItemBuilder::with_id(TAB_MENU_GROUP_REMOVE, menu_text::label("Remove from Group"))
+                .build(handle)?,
+        )
+    } else {
+        None
+    };
     let mute = if !zephium_engine::page_mute_supported() {
         None
     } else if context.muted {
@@ -7206,7 +7308,14 @@ fn build_tab_menu(
         &first,
         &keep,
         &split,
+        &new_group,
     ];
+    if let Some(add_to_group) = &add_to_group {
+        items.push(add_to_group);
+    }
+    if let Some(remove_group) = &remove_group {
+        items.push(remove_group);
+    }
     if let Some(move_to) = &move_to {
         items.push(move_to);
     }
@@ -9952,14 +10061,17 @@ mod tests {
     #[test]
     fn tab_menu_target_is_armed_once_and_consumed_by_the_first_action() {
         let target = super::TabMenuTarget::default();
-        assert_eq!(target.take(), None);
+        assert!(target.take().is_none());
 
         let id = zephium_core::ids::ItemId::generate();
         let document = zephium_core::ports::engine::NavigationPresentationId::from_raw(7);
-        assert!(target.arm(id, Some(document)));
-        assert_eq!(target.take(), Some((id, Some(document))));
+        assert!(target.arm(id, Some(document), 3));
+        let armed = target.take().expect("the menu target is armed");
+        assert_eq!(armed.id, id);
+        assert!(armed.capture.is_some());
+        assert_eq!(armed.group_color, 3);
         // A duplicated or delayed menu event cannot replay against a stale tab.
-        assert_eq!(target.take(), None);
+        assert!(target.take().is_none());
     }
 
     #[test]

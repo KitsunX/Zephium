@@ -108,6 +108,22 @@ Tab groups reuse that container mechanism:
       header drag (no model mutation before release, so nothing to restore);
       folders are not root drop targets; modifier-based multi-tab group drag
       and cross-window detachment remain open.
+- [x] Native tab context-menu group entries: `TabMenuContext` gains `groups`
+      (other root groups of the open strip: id + title) and `grouped`;
+      `build_tab_menu` adds "Add Tab to New Group", "Add Tab to Existing
+      Group ▸ <group>" (own group skipped) and "Remove from Group" while
+      grouped. Actions `tabmenu.group.new`, `tabmenu.group.add.<id>`,
+      `tabmenu.group.remove` dispatch `AddToNewGroup` (colour rotates through
+      the Chromium palette by existing group count: `1 + groups % 8`),
+      `AddToExistingGroup`, `RemoveFromGroup`; ids must parse as ULIDs.
+      Frame `tabMenuContext` derives `groups`/`grouped` from `state.nodes`.
+      `native_*` labels added to en.json/ru.json (`menu_text` test enforces
+      English). Verified: desktop lib 469 passed, clippy clean; bindings
+      regenerated (`TabMenuGroup`); frame svelte-check 0/0, eslint/prettier
+      clean.
+      Not yet: "Change group", "Create group from selected tabs"; header
+      menu items beyond the inline editor (title/colour/New tab/Close
+      group/Ungroup), e.g. Move group to new window; saved groups.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

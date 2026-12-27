@@ -3402,6 +3402,19 @@ export type TabMenuContext = {
 	 *  in-use indicator.
 	 */
 	media_only: boolean,
+	/**
+	 *  Other tab groups in this strip, in strip order, for the "Add Tab to
+	 *  Existing Group" submenu. The tab's own group is left out.
+	 */
+	groups: TabMenuGroup[],
+	/**  This tab currently belongs to a group, so it can be removed from it. */
+	grouped: boolean,
+};
+
+/**  One group offered by the tab context menu; only identity and label. */
+export type TabMenuGroup = {
+	id: string,
+	title: string | null,
 };
 
 export type TabSwitcherAction = { type: "step"; reverse: boolean } | { type: "select"; index: number } | { type: "commit" } | { type: "cancel" } | { type: "close" } |

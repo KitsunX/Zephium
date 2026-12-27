@@ -3999,6 +3999,7 @@
   "tab_selection_clear": "Clear tab selection",
   "tab_selection_actions": "Selected tab actions",
   "tab_selection_close": "Close selected tabs",
+  "tab_selection_group": "Group selected tabs",
   "tab_selection_mute": "Mute selected tabs",
   "tab_selection_unmute": "Unmute selected tabs",
   "tab_selection_failed": "Could not apply an action to every selected tab. Try again.",

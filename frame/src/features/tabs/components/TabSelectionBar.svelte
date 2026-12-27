@@ -6,6 +6,7 @@
     VolumeHighIcon,
     VolumeOffIcon,
     FolderTransferIcon,
+    FolderAddIcon,
   } from "@hugeicons/core-free-icons";
   import { tabs } from "$domain/tabs";
   import { settle, type Settlement } from "$domain/operations";
@@ -42,6 +43,54 @@
   const audio = $derived(selected.filter((tab) => tab.audio?.can_mute));
   const unmute = $derived(audio.length > 0 && audio.every((tab) => tab.audio?.muted));
   const spaces = $derived(tabs.spaces().filter((space) => space.id !== tabs.activeSpaceId()));
+  // Only root Today tabs (or tabs already in a Today group) can join a group;
+  // Essentials, pinned tabs and tabs inside folders stay out.
+  const groupable = $derived.by(() => {
+    const nodes = tabs.sidebarNodes();
+    const kinds = new Map(nodes.map((node) => [node.id, node.kind.type]));
+    return selected.filter((tab) =>
+      nodes.some(
+        (node) =>
+          node.kind.type === "tab" &&
+          node.kind.tab_id === tab.id &&
+          node.section === "today" &&
+          (node.parent_id === null ||
+            (node.parent_id !== null && kinds.get(node.parent_id) === "group")),
+      ),
+    );
+  });
+  const groupColor = $derived(
+    1 +
+      (tabs
+        .sidebarNodes()
+        .filter(
+          (node) =>
+            node.section === "today" && node.parent_id === null && node.kind.type === "group",
+        ).length %
+        8),
+  );
+
+  async function groupSelected() {
+    if (busy || groupable.length < 2) return;
+    busy = true;
+    try {
+      const result = await settle(
+        commands.tabGroupCreate(
+          groupable.map((tab) => tab.id),
+          groupColor,
+        ),
+      );
+      if (result.outcome === "failed" || result.outcome === "rejected") {
+        notice.show(m.tab_selection_failed(), "data");
+      } else {
+        selection.clear();
+      }
+    } catch {
+      notice.show(m.tab_selection_failed(), "data");
+    } finally {
+      busy = false;
+    }
+  }
 
   async function run(ids: readonly string[], action: (id: string) => Promise<Settlement>) {
     if (busy) return;
@@ -98,6 +147,16 @@
           )}
       >
         <Icon icon={Delete02Icon} size={16} />
+      </button>
+      <button
+        type="button"
+        class="selection-action"
+        title={m.tab_selection_group()}
+        aria-label={m.tab_selection_group()}
+        disabled={groupable.length < 2}
+        onclick={() => void groupSelected()}
+      >
+        <Icon icon={FolderAddIcon} size={16} />
       </button>
       <button
         type="button"

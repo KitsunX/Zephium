@@ -136,6 +136,15 @@ Tab groups reuse that container mechanism:
       groups flatten; insert refusal. Core lib 559, app lib 949, clippy clean.
       Not yet: live restart verification through the desktop shell; closed
       group restore (Tab Restore analogue); saved groups.
+- [x] Multi-selection grouping (`TabSelectionBar`): "Group selected tabs"
+      button (`FolderAddIcon`) enabled when at least two selected tabs are at
+      the root of Today or already in a Today group (Essentials, pinned tabs
+      and folder members are excluded); colour rotates by existing root groups
+      (`1 + groups % 8`); selection clears on success and
+      `tab_selection_failed` is shown otherwise. `tab_selection_group` added to
+      en/ru. Verified: typecheck 0/0, eslint/stylelint/prettier clean,
+      TabSelection component tests 24 passed, sidebar-model 6 passed.
+      Not yet: auto-opening the editor after creating a group from the menu.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

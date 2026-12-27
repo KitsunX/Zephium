@@ -64,12 +64,23 @@ Tab groups reuse that container mechanism:
       collapsed via `tabGroupSetVisuals`, right click opens a compact inline
       editor (title field with Enter/Escape, nine-colour swatch row, Ungroup) that
       commits on outside click. `group-colors.ts` holds the fixed Chromium
-      `TabGroupColorId` palette order. `SpacePeek` shows groups as rows.
+      `TabGroupColorId` palette order. `SpacePeek` shows groups as rows; GroupRow
+      exposes New tab / Close group / Ungroup actions.
       svelte-check clean; stylelint/eslint/prettier clean; sidebar-model tests 6.
-      Not yet: member indent bar/underline, new-tab-in-group action, native
-      context menu entries.
-- [ ] Drag & drop: drag a tab into/out of a group node, drag a whole group
-      header (with Escape cancel), insert preview.
+      Not yet: member indent bar/underline, native context menu entries.
+- [x] New tab in group / Close group / expand on activation:
+      `Items::add_to_existing_group_at_end` (Chromium `AddToExistingGroup(...,
+      add_to_end=true)`); `Command::{NewTabInGroup, CloseGroup}` + shell handlers
+      (`operation_new_tab_in_group` opens through the normal new-tab path, moves
+      the tab to the group end and expands a collapsed group;
+      `operation_close_group` closes each member through the ordinary `close`
+      so closed-tab history records it). `Items::remove` now drops a group root
+      when its last tab is removed (Chromium empty-group invariant).
+      `operation_activate` expands the parent group of the activated tab.
+      Desktop commands `tab_group_new_tab` / `tab_group_close` + bindings
+      (`tabGroupNewTab`, `tabGroupClose`); GroupRow gains a hover `+` button and
+      New tab / Close group editor actions. Tests: core groups 11 (incl. at_end
+      and empty-group drop), shell groups 7, core lib 553, desktop lib 469.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

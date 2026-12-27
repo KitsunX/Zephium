@@ -194,6 +194,17 @@ impl Items {
     /// inserted at its start, tabs after it at its end, each preserving their
     /// sidebar order. A group that loses its last tab is removed.
     pub fn add_to_existing_group(&mut self, tabs: &[ItemId], group: ItemId) -> bool {
+        self.move_into_group(tabs, group, false)
+    }
+
+    /// Chromium `AddToExistingGroup(..., add_to_end = true)`: every tab lands
+    /// at the group's end regardless of the slot it came from. Used when a new
+    /// tab is opened inside a group.
+    pub fn add_to_existing_group_at_end(&mut self, tabs: &[ItemId], group: ItemId) -> bool {
+        self.move_into_group(tabs, group, true)
+    }
+
+    fn move_into_group(&mut self, tabs: &[ItemId], group: ItemId, add_to_end: bool) -> bool {
         let Some(group_item) = self.get(group) else {
             return false;
         };
@@ -232,10 +243,14 @@ impl Items {
         // `group_pos` is the root index while `order` is a node index; compare
         // against the group's node position instead.
         let group_order = order.get(&group).copied().unwrap_or(group_pos);
-        let (front, back): (Vec<ItemId>, Vec<ItemId>) = moving
-            .iter()
-            .copied()
-            .partition(|id| order.get(id).copied().unwrap_or(usize::MAX) < group_order);
+        let (front, back): (Vec<ItemId>, Vec<ItemId>) = if add_to_end {
+            (Vec::new(), moving.clone())
+        } else {
+            moving
+                .iter()
+                .copied()
+                .partition(|id| order.get(id).copied().unwrap_or(usize::MAX) < group_order)
+        };
 
         // Remove each tab from its current slot; drop emptied groups.
         for &tab in &moving {
@@ -580,6 +595,33 @@ mod tests {
             panic!("group kind");
         };
         assert_eq!(state.title, None);
+    }
+
+    #[test]
+    fn add_to_existing_group_at_end_appends_whatever_the_source_slot() {
+        let mut items = setup(&[1, 2, 3, 4]);
+        let group = items.add_to_new_group(&[tab(3), tab(4)], 1).unwrap();
+        // tab(1) sits before the group; the default path puts it at the front,
+        // the add_to_end path must still append it.
+        assert!(items.add_to_existing_group(&[tab(1)], group));
+        assert_eq!(items.children(group), &[tab(1), tab(3), tab(4)]);
+        assert!(items.add_to_existing_group_at_end(&[tab(2)], group));
+        assert_eq!(items.children(group), &[tab(1), tab(3), tab(4), tab(2)]);
+        assert_eq!(root_ids(&items), vec![group]);
+    }
+
+    #[test]
+    fn removing_the_last_tab_of_a_group_drops_the_group_root() {
+        let mut items = setup(&[1, 2, 3]);
+        let group = items.add_to_new_group(&[tab(1), tab(2)], 2).unwrap();
+        assert_eq!(root_ids(&items), vec![group, tab(3)]);
+        let _ = items.remove(tab(1));
+        assert!(items.get(group).is_some(), "a group with one tab stays");
+        assert_eq!(items.children(group), &[tab(2)]);
+        let _ = items.remove(tab(2));
+        assert!(items.get(group).is_none(), "the empty group is dropped");
+        assert_eq!(root_ids(&items), vec![tab(3)]);
+        assert!(!items.children.contains_key(&group));
     }
 
     #[test]

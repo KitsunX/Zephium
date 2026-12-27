@@ -472,6 +472,16 @@ pub enum Command {
         group: ItemId,
         before: Option<ItemId>,
     },
+    /// Opens a fresh new tab at the end of `group`, activates it and expands the
+    /// group if it was collapsed.
+    NewTabInGroup {
+        group: ItemId,
+    },
+    /// Closes every tab of `group` through the ordinary close path so closed
+    /// tabs stay restorable; the emptied group disappears with them.
+    CloseGroup {
+        group: ItemId,
+    },
     /// Keeps one of onboarding's catalog sites, named by its catalog id.
     KeepSite(String),
     /// Lets go of a catalog site onboarding kept, named by its catalog id.

@@ -1283,6 +1283,8 @@ fn tracked_operation_command(command: &Command) -> bool {
             | Command::Ungroup { .. }
             | Command::SetTabGroupVisuals { .. }
             | Command::MoveGroupTo { .. }
+            | Command::NewTabInGroup { .. }
+            | Command::CloseGroup { .. }
             | Command::KeepSite(_)
             | Command::ReleaseSite(_)
             | Command::RenameFocusedProfile(_)

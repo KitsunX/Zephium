@@ -321,10 +321,27 @@ impl Items {
         let Some(item) = self.items.get(&id) else {
             return Vec::new();
         };
+        let mut effects = Vec::new();
         match item.parent {
             Some(parent) => {
                 if let Some(list) = self.children.get_mut(&parent) {
                     list.retain(|x| *x != id);
+                }
+                // An active group that loses its last tab disappears from the
+                // strip (Chromium tab-group invariant); a folder stays.
+                let parent_empty = self.children.get(&parent).is_none_or(Vec::is_empty);
+                if parent_empty
+                    && matches!(
+                        self.items.get(&parent).map(|item| &item.kind),
+                        Some(ItemKind::Group(_))
+                    )
+                {
+                    if let Some(group) = self.items.remove(&parent) {
+                        if let Some(list) = self.roots.get_mut(&group.placement) {
+                            list.retain(|root| *root != parent);
+                        }
+                    }
+                    self.children.remove(&parent);
                 }
             }
             None => {
@@ -333,7 +350,6 @@ impl Items {
                 }
             }
         }
-        let mut effects = Vec::new();
         let mut stack = vec![id];
         while let Some(next) = stack.pop() {
             stack.extend(self.children.remove(&next).unwrap_or_default());

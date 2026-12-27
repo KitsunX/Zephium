@@ -2090,6 +2090,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             tab_group_ungroup,
             tab_group_set_visuals,
             tab_group_move,
+            tab_group_new_tab,
+            tab_group_close,
             essentials_keep,
             essentials_release,
             profile_rename,
@@ -3425,6 +3427,42 @@ fn tab_group_move(
         &shell,
         Command::MoveGroupTo { group, before },
     )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_new_tab(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    group: String,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_new_tab") {
+        return rejected_operation();
+    }
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::NewTabInGroup { group },
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_close(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    group: String,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_close") {
+        return rejected_operation();
+    }
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    dispatch_operation(caller.app_handle(), &shell, Command::CloseGroup { group })
 }
 
 /// Onboarding keeps a site by its catalog id; native owns the address and

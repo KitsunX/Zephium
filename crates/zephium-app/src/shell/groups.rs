@@ -98,4 +98,63 @@ impl Shell {
         }
         mutation_result(self.commit(Vec::new()))
     }
+
+    pub(super) fn operation_new_tab_in_group(&mut self, group: ItemId) -> OperationDisposition {
+        if !self.group_in_focused_scope(group) {
+            return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
+        }
+        let Some((id, effects)) = self.open_new_tab_with_id() else {
+            return operation_result(
+                OperationOutcome::Rejected,
+                OperationReason::ItemLimitReached,
+            );
+        };
+        if !self.items.add_to_existing_group_at_end(&[id], group) {
+            // The freshly minted tab never reached a view; drop it cleanly.
+            let _ = self.items.remove(id);
+            return operation_result(OperationOutcome::Rejected, OperationReason::InvalidInput);
+        }
+        // Edge expands a collapsed group when a tab is opened inside it so the
+        // new active page is never hidden behind the header.
+        self.expand_group(group);
+        mutation_result(self.commit(effects))
+    }
+
+    pub(super) fn operation_close_group(&mut self, group: ItemId) -> OperationDisposition {
+        if !self.group_in_focused_scope(group) {
+            return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
+        }
+        let tabs: Vec<ItemId> = self.items.children(group).to_vec();
+        if tabs.is_empty() {
+            return operation_result(OperationOutcome::NoOp, OperationReason::StateUnchanged);
+        }
+        // Ordinary close per tab: the closed-tab history records each one and
+        // the group disappears with its last member.
+        let mut native = NativeWork::default();
+        for id in tabs {
+            native.merge(self.close(id));
+        }
+        mutation_result(native)
+    }
+
+    /// Expands `group` when it is collapsed; no-op otherwise.
+    fn expand_group(&mut self, group: ItemId) {
+        let collapsed = matches!(
+            self.items.get(group).map(|item| &item.kind),
+            Some(zephium_core::item::ItemKind::Group(state)) if state.collapsed
+        );
+        if collapsed {
+            let _ = self.items.set_group_visuals(group, None, None, Some(false));
+        }
+    }
+
+    /// Chromium keeps `is_collapsed` untouched when a hidden member is
+    /// activated programmatically; Edge expands the group so the active page is
+    /// never invisible. We follow Edge and expand the parent group.
+    pub(super) fn expand_group_of_tab(&mut self, tab: ItemId) {
+        let Some(parent) = self.items.get(tab).and_then(|item| item.parent) else {
+            return;
+        };
+        self.expand_group(parent);
+    }
 }

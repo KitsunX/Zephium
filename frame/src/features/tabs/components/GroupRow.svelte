@@ -70,6 +70,16 @@
     void settle(commands.tabGroupUngroup(groupId));
   }
 
+  function addTab() {
+    editing = false;
+    void settle(commands.tabGroupNewTab(groupId));
+  }
+
+  function closeGroup() {
+    editing = false;
+    void settle(commands.tabGroupClose(groupId));
+  }
+
   function onWindowPointerDown(event: PointerEvent) {
     if (!editing) return;
     if (editor && event.target instanceof Node && editor.contains(event.target)) return;
@@ -91,23 +101,34 @@
 <svelte:window onpointerdown={editing ? onWindowPointerDown : undefined} />
 
 <li class={className} data-motion-key={motionKey} data-tab-group={groupId}>
-  <button
-    type="button"
-    class="group-row"
-    style:padding-inline-start={indent}
-    aria-expanded={!collapsed}
-    aria-label={collapsed ? `${label}, collapsed` : `${label}, expanded`}
-    title={label}
-    onclick={toggle}
-    oncontextmenu={openEditor}
-  >
-    <span class="group-pill" style:background={palette.base} style:color={palette.ink}>
-      <span class="group-chevron" data-expanded={!collapsed}>
-        <Icon icon={ArrowRight01Icon} size={11} />
+  <div class="group-head">
+    <button
+      type="button"
+      class="group-row"
+      style:padding-inline-start={indent}
+      aria-expanded={!collapsed}
+      aria-label={collapsed ? `${label}, collapsed` : `${label}, expanded`}
+      title={label}
+      onclick={toggle}
+      oncontextmenu={openEditor}
+    >
+      <span class="group-pill" style:background={palette.base} style:color={palette.ink}>
+        <span class="group-chevron" data-expanded={!collapsed}>
+          <Icon icon={ArrowRight01Icon} size={11} />
+        </span>
+        <span class="group-label">{label}</span>
       </span>
-      <span class="group-label">{label}</span>
-    </span>
-  </button>
+    </button>
+    <button
+      type="button"
+      class="group-add"
+      aria-label="New tab in group"
+      title="New tab in group"
+      onclick={addTab}
+    >
+      +
+    </button>
+  </div>
 
   {#if editing}
     <div class="group-editor" bind:this={editor} role="dialog" aria-label="Edit tab group">
@@ -136,7 +157,11 @@
           ></button>
         {/each}
       </div>
-      <button type="button" class="group-ungroup" onclick={ungroup}>Ungroup</button>
+      <div class="group-actions">
+        <button type="button" class="group-action" onclick={addTab}>New tab</button>
+        <button type="button" class="group-action" onclick={closeGroup}>Close group</button>
+        <button type="button" class="group-action" onclick={ungroup}>Ungroup</button>
+      </div>
     </div>
   {/if}
 </li>
@@ -145,6 +170,47 @@
   li {
     position: relative;
     list-style: none;
+  }
+
+  .group-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .group-add {
+    position: absolute;
+    inset-inline-end: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-control-compact);
+    background: transparent;
+    color: var(--color-muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .group-add:hover {
+    background: var(--color-raise);
+    color: var(--color-text);
+  }
+
+  .group-add:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+    opacity: 1;
+  }
+
+  .group-head:hover .group-add {
+    opacity: 1;
   }
 
   .group-row {
@@ -260,8 +326,13 @@
     outline-offset: 1px;
   }
 
-  .group-ungroup {
-    align-self: flex-start;
+  .group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .group-action {
     padding: 4px 8px;
     border: none;
     border-radius: var(--radius-control-compact);
@@ -272,13 +343,14 @@
     opacity: 0.85;
   }
 
-  .group-ungroup:hover {
+  .group-action:hover {
     background: var(--color-raise);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .group-pill,
-    .group-chevron {
+    .group-chevron,
+    .group-add {
       transition: none;
     }
   }

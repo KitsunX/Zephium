@@ -262,6 +262,8 @@ export const commands = {
 	tabGroupUngroup: (group: string) => __TAURI_INVOKE<OperationAdmission>("tab_group_ungroup", { group }),
 	tabGroupSetVisuals: (group: string, title: string | null, color: number | null, collapsed: boolean | null) => __TAURI_INVOKE<OperationAdmission>("tab_group_set_visuals", { group, title, color, collapsed }),
 	tabGroupMove: (group: string, before: string | null) => __TAURI_INVOKE<OperationAdmission>("tab_group_move", { group, before }),
+	tabGroupNewTab: (group: string) => __TAURI_INVOKE<OperationAdmission>("tab_group_new_tab", { group }),
+	tabGroupClose: (group: string) => __TAURI_INVOKE<OperationAdmission>("tab_group_close", { group }),
 	/**
 	 *  Onboarding keeps a site by its catalog id; native owns the address and
 	 *  the mark, so chrome can never pin an arbitrary URL through this path.

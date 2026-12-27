@@ -940,6 +940,12 @@ impl Shell {
             Command::MoveGroupTo { group, before } => {
                 let _ = self.operation_move_group_to(group, before);
             }
+            Command::NewTabInGroup { group } => {
+                let _ = self.operation_new_tab_in_group(group);
+            }
+            Command::CloseGroup { group } => {
+                let _ = self.operation_close_group(group);
+            }
             Command::KeepSite(id) => {
                 let _ = self.operation_keep_site(&id);
             }

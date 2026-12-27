@@ -171,6 +171,106 @@ fn add_remove_and_ungroup_keep_tabs_open_and_remove_empty_groups() {
 }
 
 #[test]
+fn new_tab_in_group_appends_to_the_group_and_expands_it() {
+    let (mut shell, screen, tabs) = three_tabs();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[0], tabs[1]],
+                color: 1,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let (group_id, ..) = projected_group(&last(&screen));
+    let group = ItemId::parse(&group_id).unwrap();
+    assert_ne!(
+        shell
+            .handle_operation(Command::SetTabGroupVisuals {
+                group,
+                title: None,
+                color: None,
+                collapsed: Some(true),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    assert_ne!(
+        shell
+            .handle_operation(Command::NewTabInGroup { group })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let children = shell.items.children(group).to_vec();
+    assert_eq!(children.len(), 3);
+    let new_tab = *children.last().unwrap();
+    assert_eq!(active_id(&screen), new_tab);
+    let (_, _, _, collapsed) = projected_group(&last(&screen));
+    assert!(!collapsed, "the group expands so the new tab is visible");
+}
+
+#[test]
+fn close_group_closes_its_tabs_and_removes_the_empty_group() {
+    let (mut shell, screen, tabs) = three_tabs();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[1], tabs[2]],
+                color: 2,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let (group_id, ..) = projected_group(&last(&screen));
+    let group = ItemId::parse(&group_id).unwrap();
+    assert_ne!(
+        shell
+            .handle_operation(Command::CloseGroup { group })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    assert!(shell.items.get(group).is_none());
+    assert!(shell.items.get(tabs[1]).is_none());
+    assert!(shell.items.get(tabs[2]).is_none());
+    assert!(shell.items.get(tabs[0]).is_some());
+    assert_eq!(active_id(&screen), tabs[0]);
+}
+
+#[test]
+fn activating_a_tab_inside_a_collapsed_group_expands_the_group() {
+    let (mut shell, screen, tabs) = three_tabs();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[1], tabs[2]],
+                color: 4,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let (group_id, ..) = projected_group(&last(&screen));
+    let group = ItemId::parse(&group_id).unwrap();
+    assert_ne!(
+        shell
+            .handle_operation(Command::SetTabGroupVisuals {
+                group,
+                title: None,
+                color: None,
+                collapsed: Some(true),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    assert_ne!(
+        shell.handle_operation(Command::Activate(tabs[1])).outcome,
+        OperationOutcome::Rejected
+    );
+    let (_, _, _, collapsed) = projected_group(&last(&screen));
+    assert!(!collapsed);
+    assert_eq!(active_id(&screen), tabs[1]);
+}
+
+#[test]
 fn operations_on_foreign_items_are_rejected_and_leave_the_tree_untouched() {
     let (mut shell, _screen, tabs) = three_tabs();
     let unknown = ItemId::generate();

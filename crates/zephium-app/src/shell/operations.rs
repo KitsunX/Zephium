@@ -34,6 +34,8 @@ impl Shell {
                 collapsed,
             } => self.operation_set_tab_group_visuals(group, title, color, collapsed),
             Command::MoveGroupTo { group, before } => self.operation_move_group_to(group, before),
+            Command::NewTabInGroup { group } => self.operation_new_tab_in_group(group),
+            Command::CloseGroup { group } => self.operation_close_group(group),
             Command::KeepSite(id) => self.operation_keep_site(&id),
             Command::ReleaseSite(id) => self.operation_release_site(&id),
             Command::RenameFocusedProfile(name) => self.operation_rename_focused_profile(&name),
@@ -611,6 +613,9 @@ impl Shell {
             self.touch(id);
             return operation_result(OperationOutcome::NoOp, OperationReason::StateUnchanged);
         }
+        // Edge expands a collapsed group when one of its tabs becomes active,
+        // so the user never looks at a hidden active page.
+        self.expand_group_of_tab(id);
         let effects = self.focus_tab(id);
         let native = self.commit(effects);
         if discard_closing {

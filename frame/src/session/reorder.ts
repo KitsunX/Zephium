@@ -121,13 +121,17 @@ export class Reorder {
     return this.#index;
   }
 
-  /** Where the drop lands: whether anything moved, and the tab it goes before. */
+  /** Where the drop lands: whether anything moved, and the row it goes before.
+   *  A group header row stands for the group node itself, so a drop at its
+   *  slot lands before the whole group; the core then decides whether a tab
+   *  before a grouped member joins that group or stays at root. */
   target(): { changed: boolean; before: string | null } {
     if (!this.#inside || this.#index === this.#from) return { changed: false, before: null };
-    // The first tab at or after the slot: a folder has no tab of its own to
-    // stand before, so the drop lands before the next row that does.
+    // The first tab or group at or after the slot: a folder has no row of its
+    // own to stand before, so the drop lands before the next row that does.
     const others = this.#slots.filter((_, at) => at !== this.#from).slice(this.#index);
     for (const { element } of others) {
+      if (element.dataset.tabGroup) return { changed: true, before: element.dataset.tabGroup };
       const tab = element.dataset.zephiumTabId
         ? element
         : element.querySelector<HTMLElement>("[data-zephium-tab-id]");

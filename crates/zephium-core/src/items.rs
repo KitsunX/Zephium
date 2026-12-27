@@ -30,6 +30,13 @@ pub enum Effect {
     },
 }
 
+/// Where a tab dropped inside one strip section lands: at a root slot, or
+/// inside a group before a given member.
+enum DropPoint {
+    Root(Option<ItemId>),
+    Group(ItemId, ItemId),
+}
+
 #[derive(Default)]
 pub struct Items {
     pub(crate) items: HashMap<ItemId, Item>,
@@ -296,15 +303,7 @@ impl Items {
         }) {
             return false;
         }
-        let parent = item.parent;
-        let old_placement = item.placement;
-        let siblings = match parent {
-            Some(parent) => self.children.get_mut(&parent),
-            None => self.roots.get_mut(&old_placement),
-        };
-        if let Some(siblings) = siblings {
-            siblings.retain(|item| *item != id);
-        }
+        self.detach_tab(id);
         let target = self.roots.entry(placement).or_default();
         let index = before
             .and_then(|before| target.iter().position(|item| *item == before))
@@ -312,6 +311,139 @@ impl Items {
         target.insert(index, id);
         if let Some(item) = self.items.get_mut(&id) {
             item.parent = None;
+            item.placement = placement;
+        }
+        true
+    }
+
+    /// Detaches `id` from its root slot or parent container and drops a group
+    /// that the detach emptied (Chromium's empty-group invariant). A folder
+    /// stays. The item keeps its `placement`; the caller re-inserts it.
+    fn detach_tab(&mut self, id: ItemId) -> Option<Placement> {
+        let item = self.items.get(&id)?;
+        let placement = item.placement;
+        match item.parent {
+            Some(parent) => {
+                if let Some(list) = self.children.get_mut(&parent) {
+                    list.retain(|x| *x != id);
+                }
+                if self.children.get(&parent).is_none_or(Vec::is_empty)
+                    && matches!(
+                        self.items.get(&parent).map(|item| &item.kind),
+                        Some(ItemKind::Group(_))
+                    )
+                {
+                    if let Some(group) = self.items.remove(&parent) {
+                        if let Some(list) = self.roots.get_mut(&group.placement) {
+                            list.retain(|root| *root != parent);
+                        }
+                    }
+                    self.children.remove(&parent);
+                }
+            }
+            None => {
+                if let Some(list) = self.roots.get_mut(&placement) {
+                    list.retain(|x| *x != id);
+                }
+            }
+        }
+        if let Some(item) = self.items.get_mut(&id) {
+            item.parent = None;
+        }
+        Some(placement)
+    }
+
+    /// Chromium-style drop inside one strip section (`MoveWebContentsAt` plus
+    /// the group-contiguity guarantee):
+    ///
+    /// - before a root item (tab or group node) the tab stays at root and
+    ///   leaves any group it was in;
+    /// - before a tab that lives inside a group the tab joins that group at
+    ///   that member's position, whether it came from a root slot or another
+    ///   group;
+    /// - at the end (`None`) the tab lands after every root item.
+    ///
+    /// A source group that loses its last member disappears.
+    pub fn move_tab_beside(
+        &mut self,
+        id: ItemId,
+        placement: Placement,
+        before: Option<ItemId>,
+    ) -> bool {
+        let Some((content, old_placement)) = self
+            .items
+            .get(&id)
+            .and_then(|item| item.tab().map(|tab| (tab.content, item.placement)))
+        else {
+            return false;
+        };
+        match content {
+            TabContent::Web => {}
+            TabContent::BrowserOwned(_) => {
+                if !matches!(
+                    (old_placement, placement),
+                    (
+                        Placement::Space { space: current, .. },
+                        Placement::Space { space: destination, .. }
+                    ) if current == destination
+                ) {
+                    return false;
+                }
+            }
+            TabContent::ExtensionOwned if old_placement != placement => return false,
+            TabContent::ExtensionOwned => {}
+        }
+        if before == Some(id) {
+            return old_placement == placement;
+        }
+        let destination = match before {
+            None => DropPoint::Root(None),
+            Some(target) => {
+                let Some(target_item) = self.items.get(&target) else {
+                    return false;
+                };
+                if target_item.placement != placement {
+                    return false;
+                }
+                match target_item.parent {
+                    None => DropPoint::Root(Some(target)),
+                    Some(group) => {
+                        let is_group = matches!(
+                            self.items.get(&group).map(|item| &item.kind),
+                            Some(ItemKind::Group(_))
+                        );
+                        if !is_group {
+                            return false;
+                        }
+                        DropPoint::Group(group, target)
+                    }
+                }
+            }
+        };
+        self.detach_tab(id);
+        match destination {
+            DropPoint::Root(anchor) => {
+                let roots = self.roots.entry(placement).or_default();
+                let index = anchor
+                    .and_then(|anchor| roots.iter().position(|root| *root == anchor))
+                    .unwrap_or(roots.len());
+                roots.insert(index, id);
+            }
+            DropPoint::Group(group, anchor) => {
+                let Some(children) = self.children.get_mut(&group) else {
+                    return false;
+                };
+                let index = children
+                    .iter()
+                    .position(|child| *child == anchor)
+                    .unwrap_or(children.len());
+                children.insert(index, id);
+                if let Some(item) = self.items.get_mut(&id) {
+                    item.parent = Some(group);
+                }
+            }
+        }
+        if let Some(item) = self.items.get_mut(&id) {
             item.placement = placement;
         }
         true

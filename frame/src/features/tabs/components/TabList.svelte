@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as tabDrag from "$session/tab-drag.svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import type { SidebarSectionView, TabView } from "$shared/ipc/bindings";
+  import { commands, type SidebarSectionView, type TabView } from "$shared/ipc/bindings";
+  import { settle } from "$domain/operations";
   import { tabs } from "$domain/tabs";
   import { preferences } from "$domain/preferences";
   import type { Snippet } from "svelte";
@@ -111,7 +112,17 @@
     // Only open tabs reorder in place; native places anything dropped in
     // this list among them.
     reorder: () => (variant === "list" && section === "today" ? { essential: false } : null),
+    join: (id, group) => {
+      if (section !== "today") return;
+      void settle(commands.tabGroupAdd([id], group));
+    },
     drop: ({ id, x, y, over, before, page }) => {
+      // Dropped squarely on a group header: the tab joins that group.
+      const header = over?.closest<HTMLElement>("[data-tab-group]");
+      if (header?.dataset.tabGroup && section === "today") {
+        void settle(commands.tabGroupAdd([id], header.dataset.tabGroup));
+        return;
+      }
       // A split's tabs share one row, so they never reorder in place; let go
       // anywhere in the sidebar and the tab leaves its split for there.
       // A tab that cannot be kept goes back where it was.

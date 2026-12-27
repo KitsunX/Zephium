@@ -271,6 +271,51 @@ fn activating_a_tab_inside_a_collapsed_group_expands_the_group() {
 }
 
 #[test]
+fn a_drop_before_a_group_member_joins_that_group_and_dropping_out_extracts() {
+    let (mut shell, screen, tabs) = three_tabs();
+    assert_ne!(
+        shell
+            .handle_operation(Command::AddToNewGroup {
+                tabs: vec![tabs[1], tabs[2]],
+                color: 3,
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    let (group_id, ..) = projected_group(&last(&screen));
+    let group = ItemId::parse(&group_id).unwrap();
+
+    // The sidebar reorder path (`SetTabEssential` with `essential: false`) is
+    // how the frame commits a drag: before a grouped member joins the group.
+    assert_ne!(
+        shell
+            .handle_operation(Command::SetTabEssential {
+                id: tabs[0],
+                essential: false,
+                before: Some(tabs[2]),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    assert_eq!(shell.items.children(group), &[tabs[1], tabs[0], tabs[2]]);
+    assert_eq!(shell.items.get(tabs[0]).unwrap().parent, Some(group));
+
+    // A drop before the group node itself keeps the tab at root before it.
+    assert_ne!(
+        shell
+            .handle_operation(Command::SetTabEssential {
+                id: tabs[0],
+                essential: false,
+                before: Some(group),
+            })
+            .outcome,
+        OperationOutcome::Rejected
+    );
+    assert_eq!(shell.items.get(tabs[0]).unwrap().parent, None);
+    assert_eq!(shell.items.children(group), &[tabs[1], tabs[2]]);
+}
+
+#[test]
 fn operations_on_foreign_items_are_rejected_and_leave_the_tree_untouched() {
     let (mut shell, _screen, tabs) = three_tabs();
     let unknown = ItemId::generate();

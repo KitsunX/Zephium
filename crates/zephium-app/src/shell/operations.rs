@@ -169,10 +169,20 @@ impl Shell {
                 section: SpaceSection::Today,
             }
         };
-        if before.is_some_and(|before| !self.item_in_focused_scope(before)) {
+        if before.is_some_and(|before| {
+            !self.item_in_focused_scope(before) && !self.group_in_focused_scope(before)
+        }) {
             return operation_result(OperationOutcome::Rejected, OperationReason::InvalidScope);
         }
-        if !self.items.move_tab_to_root(id, placement, before) {
+        // A drop on an ordinary row extracts or reorders; a drop before a
+        // grouped member joins that group at the member's position, and a drop
+        // before a group node stays at root (see `Items::move_tab_beside`).
+        let moved = if essential {
+            self.items.move_tab_to_root(id, placement, before)
+        } else {
+            self.items.move_tab_beside(id, placement, before)
+        };
+        if !moved {
             return operation_result(OperationOutcome::Rejected, OperationReason::InvalidInput);
         }
         mutation_result(self.commit(Vec::new()))

@@ -26,6 +26,8 @@ type Options = {
   region?: () => HTMLElement | undefined;
   /** A drop anywhere but back into the list's own order. */
   drop: (drop: Drop) => void;
+  /** A drop on a group header row: the dragged tab joins that group. */
+  join?: (id: string, group: string) => void;
 };
 
 /** The tab a drop goes before: the one under the pointer, or the one after it
@@ -223,6 +225,16 @@ export class RowDrag {
     this.#reset();
     if (!dragged) return;
     this.#swallow = true;
+
+    // Letting go on a group header joins that group; the slot preview the
+    // reorder drew is released so the group's own row stays where it was.
+    const header = over?.closest<HTMLElement>("[data-tab-group]");
+    const group = header?.dataset.tabGroup ?? null;
+    if (group !== null && this.#options.join) {
+      reorder?.release();
+      this.#options.join(id, group);
+      return;
+    }
 
     const placed = reorder?.target();
     if (reorder && placed?.changed) {

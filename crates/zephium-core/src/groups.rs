@@ -625,6 +625,47 @@ mod tests {
     }
 
     #[test]
+    fn move_tab_beside_joins_groups_at_the_drop_point_and_extracts_outside() {
+        let mut items = setup(&[1, 2, 3, 4, 5]);
+        let group = items.add_to_new_group(&[tab(3), tab(4)], 1).unwrap();
+        // Root tab dropped before a member joins that group at the member's slot.
+        assert!(items.move_tab_beside(tab(1), placement(), Some(tab(4))));
+        assert_eq!(root_ids(&items), vec![tab(2), group, tab(5)]);
+        assert_eq!(items.children(group), &[tab(3), tab(1), tab(4)]);
+        // A member dropped before a root tab leaves its group.
+        assert!(items.move_tab_beside(tab(1), placement(), Some(tab(2))));
+        assert_eq!(items.get(tab(1)).unwrap().parent, None);
+        assert_eq!(items.children(group), &[tab(3), tab(4)]);
+        assert_eq!(root_ids(&items), vec![tab(1), tab(2), group, tab(5)]);
+        // Reordering inside the same group keeps every other member.
+        assert!(items.move_tab_beside(tab(4), placement(), Some(tab(3))));
+        assert_eq!(items.children(group), &[tab(4), tab(3)]);
+        // Dropping before a group node stays at root, before the group.
+        assert!(items.move_tab_beside(tab(2), placement(), Some(group)));
+        assert_eq!(root_ids(&items), vec![tab(1), tab(2), group, tab(5)]);
+        // Extracting the only member drops its now-empty group.
+        let solo = items.add_to_new_group(&[tab(5)], 2).unwrap();
+        assert!(items.move_tab_beside(tab(5), placement(), None));
+        assert!(items.get(solo).is_none());
+        assert_eq!(root_ids(&items), vec![tab(1), tab(2), group, tab(5)]);
+    }
+
+    #[test]
+    fn move_tab_to_root_prunes_the_group_it_emptied() {
+        let mut items = setup(&[1, 2]);
+        let group = items.add_to_new_group(&[tab(1)], 1).unwrap();
+        assert!(items.move_tab_to_root(
+            tab(1),
+            Placement::Favorites {
+                space: SpaceId::from(1),
+            },
+            None,
+        ));
+        assert!(items.get(group).is_none());
+        assert_eq!(items.get(tab(1)).unwrap().parent, None);
+    }
+
+    #[test]
     fn move_group_before_reorders_whole_groups_only() {
         let mut items = setup(&[1, 2, 3, 4, 5]);
         let a = items.add_to_new_group(&[tab(1), tab(2)], 1).unwrap();

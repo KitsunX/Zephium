@@ -248,7 +248,9 @@ impl TabState {
 
 #[derive(Clone, Debug)]
 pub enum ItemKind {
-    Folder { name: String },
+    Folder {
+        name: String,
+    },
     /// A tab group: a container whose children are its member tabs. Mirrors
     /// Chromium's `TabGroupTabCollection` — membership is the tree, not a
     /// side table.

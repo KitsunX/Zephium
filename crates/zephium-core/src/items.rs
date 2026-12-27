@@ -32,9 +32,9 @@ pub enum Effect {
 
 #[derive(Default)]
 pub struct Items {
-    items: HashMap<ItemId, Item>,
-    roots: HashMap<Placement, Vec<ItemId>>,
-    children: HashMap<ItemId, Vec<ItemId>>,
+    pub(crate) items: HashMap<ItemId, Item>,
+    pub(crate) roots: HashMap<Placement, Vec<ItemId>>,
+    pub(crate) children: HashMap<ItemId, Vec<ItemId>>,
     // Runtime-only navigation intents. Session state and chrome projections
     // use TabState::url, which changes only after an authoritative native
     // UrlChanged observation.
@@ -151,7 +151,8 @@ impl Items {
         match item.parent {
             Some(parent) => {
                 let ok = self.items.get(&parent).is_some_and(|p| {
-                    matches!(p.kind, ItemKind::Folder { .. } | ItemKind::Group(_)) && p.placement == item.placement
+                    matches!(p.kind, ItemKind::Folder { .. } | ItemKind::Group(_))
+                        && p.placement == item.placement
                 });
                 if !ok {
                     return false;

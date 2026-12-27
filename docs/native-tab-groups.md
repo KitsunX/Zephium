@@ -38,9 +38,15 @@ Tab groups reuse that container mechanism:
 - [x] Core item kind, colour palette bound, persistence, projection, IPC type,
       frame binding type; workspace checks (`zephium-core`, `zephium-ipc`,
       `zephium-app`, `zephium-desktop`) pass.
-- [ ] Core operations: create group from tabs, add/remove tab, ungroup, close
-      group, move group, collapse/expand, rename/recolour (atomic, contiguous
-      children under the group node).
+- [x] Core operations (`crates/zephium-core/src/groups.rs`): `add_to_new_group`
+      (sidebar order, contiguity, merges a selected group whole instead of
+      splitting it, refuses pinned/Essentials), `add_to_existing_group`
+      (before/after placement around the block, empties and drops the source
+      group), `remove_from_group` (tabs land after the group, empty group is
+      removed), `ungroup`, `set_group_visuals` (trimmed title, colour clamp,
+      collapsed), `move_group_before`; 9 unit tests.
+- [ ] Shell wiring: `Command`s and operations for the above + `plugin_call`-free
+      API for the frame.
 - [ ] Sidebar UI: `GroupRow.svelte` header (pill, colour dot, chevron, rename,
       colour menu), member indentation, collapse hides children only.
 - [ ] Drag & drop: drag a tab into/out of a group node, drag a whole group

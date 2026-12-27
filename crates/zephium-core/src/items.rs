@@ -155,6 +155,20 @@ impl Items {
         {
             return false;
         }
+        // A group is a root container of Today only: it can never nest inside
+        // a folder or another group and never sits in Essentials/Pinned.
+        if matches!(item.kind, ItemKind::Group(_))
+            && (item.parent.is_some()
+                || !matches!(
+                    item.placement,
+                    Placement::Space {
+                        section: crate::item::SpaceSection::Today,
+                        ..
+                    }
+                ))
+        {
+            return false;
+        }
         match item.parent {
             Some(parent) => {
                 let ok = self.items.get(&parent).is_some_and(|p| {

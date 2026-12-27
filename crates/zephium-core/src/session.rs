@@ -307,6 +307,9 @@ pub fn restore(state: SessionState) -> Restored {
 
     let mut items = Items::default();
     let mut browser_tabs = HashSet::new();
+    // Group nodes that cannot be restored as root Today containers; children
+    // pointing at them are restored ungrouped instead of being lost with it.
+    let mut flattened_groups = HashSet::new();
     for i in state.items.into_iter().take(MAX_SESSION_ITEMS) {
         let placement_ok = match i.placement {
             Placement::Favorites { space } | Placement::Space { space, .. } => {
@@ -328,9 +331,25 @@ pub fn restore(state: SessionState) -> Restored {
                 color,
                 collapsed,
             } => {
+                // A group lives at the root of Today only. A snapshot that
+                // nests it or stores it in Essentials cannot be represented;
+                // drop the node and let its tabs come back ungrouped.
+                if i.parent.is_some()
+                    || !matches!(
+                        i.placement,
+                        Placement::Space {
+                            section: crate::item::SpaceSection::Today,
+                            ..
+                        }
+                    )
+                {
+                    flattened_groups.insert(i.id);
+                    continue;
+                }
                 let title = title
-                    .map(|title| bounded_name(&title, "Group"))
-                    .filter(|title| !title.is_empty());
+                    .map(|title| title.trim().to_owned())
+                    .filter(|title| !title.is_empty())
+                    .map(|title| bounded_name(&title, "Group"));
                 ItemKind::Group(crate::item::GroupState {
                     title,
                     color: color.min(crate::item::TAB_GROUP_COLOR_COUNT - 1),
@@ -375,10 +394,12 @@ pub fn restore(state: SessionState) -> Restored {
             }
         };
         // insert() enforces parent existence and placement consistency; DFS
-        // order in the snapshot guarantees parents come first.
+        // order in the snapshot guarantees parents come first. Children of a
+        // dropped group are detached so their tabs survive the damage.
+        let parent = i.parent.filter(|id| !flattened_groups.contains(id));
         items.insert(Item {
             id: i.id,
-            parent: i.parent,
+            parent,
             placement: i.placement,
             kind,
         });
@@ -1310,5 +1331,248 @@ mod tests {
         let look = &restored.spaces.get(SpaceId::from(3)).unwrap().look;
         assert_eq!((look.color, &look.theme), (0, &None));
         assert_eq!(look.icon, Some(SpaceIcon::Symbol(4)));
+    }
+
+    #[test]
+    fn groups_round_trip_title_colour_and_collapse_with_their_tabs() {
+        use crate::item::{GroupState, TAB_GROUP_COLOR_COUNT};
+
+        let (profiles, spaces, mut items, _profile, space) = seed();
+        let (group, a, b) = (ItemId::from(20), ItemId::from(21), ItemId::from(22));
+        let mut visuals = GroupState::new(4);
+        visuals.title = Some("Work".into());
+        visuals.collapsed = true;
+        assert!(items.insert(Item {
+            id: group,
+            parent: None,
+            placement: today(space),
+            kind: ItemKind::Group(visuals),
+        }));
+        for id in [a, b] {
+            assert!(items.insert(Item {
+                id,
+                parent: Some(group),
+                placement: today(space),
+                kind: ItemKind::Tab(TabState::new()),
+            }));
+            navigate_and_commit(&mut items, id, "example.com");
+        }
+
+        let state = snapshot(&profiles, &spaces, &items, Some(space), Some(b), None);
+        let restored = restore(state.clone());
+        assert_eq!(restored.items.roots(today(space)), &[group]);
+        assert_eq!(restored.items.children(group), &[a, b]);
+        let Some(Item {
+            kind: ItemKind::Group(restored_group),
+            parent,
+            ..
+        }) = restored.items.get(group)
+        else {
+            panic!("the group is restored as a root container");
+        };
+        assert_eq!(parent, &None);
+        assert_eq!(restored_group.title.as_deref(), Some("Work"));
+        assert_eq!(restored_group.color, 4);
+        assert!(restored_group.color < TAB_GROUP_COLOR_COUNT);
+        assert!(restored_group.collapsed);
+        assert_eq!(restored.items.get(a).unwrap().parent, Some(group));
+        assert_eq!(
+            restored.items.tab(a).unwrap().url,
+            items.tab(a).unwrap().url
+        );
+
+        // A second snapshot of the restored tree stays a single group.
+        let again = snapshot(
+            &profiles,
+            &spaces,
+            &restored.items,
+            Some(space),
+            Some(b),
+            None,
+        );
+        let groups = again
+            .items
+            .iter()
+            .filter(|item| matches!(item.kind, PersistedKind::Group { .. }))
+            .count();
+        assert_eq!(groups, 1);
+        assert_eq!(again, state);
+    }
+
+    #[test]
+    fn restore_clamps_group_colour_and_bounds_titles() {
+        use crate::item::TAB_GROUP_COLOR_COUNT;
+
+        let (profiles, spaces, items, _profile, space) = seed();
+        let mut state = snapshot(&profiles, &spaces, &items, Some(space), None, None);
+        let (long_id, blank_id) = (ItemId::from(30), ItemId::from(31));
+        let long_title = format!("\u{202e}{}", "x".repeat(MAX_SESSION_NAME_CHARS + 40));
+        state.items.push(PersistedItem {
+            id: long_id,
+            parent: None,
+            placement: today(space),
+            kind: PersistedKind::Group {
+                title: Some(long_title),
+                color: 200,
+                collapsed: true,
+            },
+        });
+        state.items.push(PersistedItem {
+            id: blank_id,
+            parent: None,
+            placement: today(space),
+            kind: PersistedKind::Group {
+                title: Some("   ".into()),
+                color: 3,
+                collapsed: false,
+            },
+        });
+
+        let restored = restore(state);
+        let Some(Item {
+            kind: ItemKind::Group(group),
+            ..
+        }) = restored.items.get(long_id)
+        else {
+            panic!("first group restored");
+        };
+        assert_eq!(group.color, TAB_GROUP_COLOR_COUNT - 1);
+        assert!(group.collapsed);
+        let title = group.title.as_deref().expect("a bounded title survives");
+        assert!(!title.contains('\u{202e}'));
+        assert!(title.chars().count() <= MAX_SESSION_NAME_CHARS);
+        assert!(title.chars().all(|c| c == 'x'));
+        let Some(Item {
+            kind: ItemKind::Group(group),
+            ..
+        }) = restored.items.get(blank_id)
+        else {
+            panic!("second group restored");
+        };
+        assert_eq!(group.title, None);
+        assert_eq!(group.color, 3);
+    }
+
+    #[test]
+    fn nested_or_foreign_groups_restore_their_tabs_ungrouped() {
+        let (profiles, spaces, items, _profile, space) = seed();
+        let mut state = snapshot(&profiles, &spaces, &items, Some(space), None, None);
+        let ids: [ItemId; 5] = [
+            ItemId::from(40),
+            ItemId::from(41),
+            ItemId::from(42),
+            ItemId::from(43),
+            ItemId::from(44),
+        ];
+        let [folder, nested_group, nested_tab, fav_group, fav_tab] = ids;
+        let tab = |url: &str, title: &str| PersistedKind::Tab {
+            url: url.into(),
+            title: title.into(),
+            zoom: 1.0,
+            last_active_ms: None,
+        };
+        state.items.push(PersistedItem {
+            id: folder,
+            parent: None,
+            placement: today(space),
+            kind: PersistedKind::Folder {
+                name: "Folder".into(),
+            },
+        });
+        state.items.push(PersistedItem {
+            id: nested_group,
+            parent: Some(folder),
+            placement: today(space),
+            kind: PersistedKind::Group {
+                title: Some("Nested".into()),
+                color: 2,
+                collapsed: false,
+            },
+        });
+        state.items.push(PersistedItem {
+            id: nested_tab,
+            parent: Some(nested_group),
+            placement: today(space),
+            kind: tab("https://example.com/a", "Ungrouped"),
+        });
+        state.items.push(PersistedItem {
+            id: fav_group,
+            parent: None,
+            placement: Placement::Favorites { space },
+            kind: PersistedKind::Group {
+                title: None,
+                color: 1,
+                collapsed: true,
+            },
+        });
+        state.items.push(PersistedItem {
+            id: fav_tab,
+            parent: Some(fav_group),
+            placement: Placement::Favorites { space },
+            kind: tab("https://example.com/b", "Kept"),
+        });
+
+        let restored = restore(state);
+        assert!(restored.items.get(nested_group).is_none());
+        assert!(restored.items.get(fav_group).is_none());
+        let Some(Item {
+            kind: ItemKind::Tab(_),
+            parent,
+            placement,
+            ..
+        }) = restored.items.get(nested_tab)
+        else {
+            panic!("the nested group's tab survives ungrouped");
+        };
+        assert_eq!(parent, &None);
+        assert_eq!(placement, &today(space));
+        assert!(restored.items.roots(today(space)).contains(&nested_tab));
+        let Some(Item {
+            kind: ItemKind::Tab(_),
+            parent,
+            placement,
+            ..
+        }) = restored.items.get(fav_tab)
+        else {
+            panic!("the pinned group's tab survives ungrouped");
+        };
+        assert_eq!(parent, &None);
+        assert_eq!(placement, &Placement::Favorites { space });
+        assert!(restored
+            .items
+            .roots(Placement::Favorites { space })
+            .contains(&fav_tab));
+    }
+
+    #[test]
+    fn items_insert_refuses_nested_and_non_today_groups() {
+        use crate::item::GroupState;
+
+        let (_profiles, _spaces, mut items, _profile, space) = seed();
+        let folder = ItemId::from(50);
+        assert!(items.insert(Item {
+            id: folder,
+            parent: None,
+            placement: today(space),
+            kind: ItemKind::Folder {
+                name: "Folder".into(),
+            },
+        }));
+        let nested = ItemId::from(51);
+        assert!(!items.insert(Item {
+            id: nested,
+            parent: Some(folder),
+            placement: today(space),
+            kind: ItemKind::Group(GroupState::new(1)),
+        }));
+        let pinned = ItemId::from(52);
+        assert!(!items.insert(Item {
+            id: pinned,
+            parent: None,
+            placement: Placement::Favorites { space },
+            kind: ItemKind::Group(GroupState::new(1)),
+        }));
+        assert!(items.get(nested).is_none());
+        assert!(items.get(pinned).is_none());
     }
 }

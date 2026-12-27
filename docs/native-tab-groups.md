@@ -124,6 +124,18 @@ Tab groups reuse that container mechanism:
       Not yet: "Change group", "Create group from selected tabs"; header
       menu items beyond the inline editor (title/colour/New tab/Close
       group/Ungroup), e.g. Move group to new window; saved groups.
+- [x] Session restore hardening + tests (`zephium-core`): `Items::insert`
+      refuses a group nested in any parent and a group outside Today
+      (Essentials/Pinned), matching the group invariants at the model
+      boundary; `session::restore` drops a group node stored nested or outside
+      Today and restores its children as ungrouped root tabs instead of
+      losing them, trims titles before bounding (whitespace-only becomes
+      None), clamps colour and keeps collapsed. Tests: round trip preserves
+      group title/colour/collapsed and member order and re-snapshots to one
+      identical group; invalid colour/title clamping; nested and Favorites
+      groups flatten; insert refusal. Core lib 559, app lib 949, clippy clean.
+      Not yet: live restart verification through the desktop shell; closed
+      group restore (Tab Restore analogue); saved groups.
 - [ ] Session restore tests and interaction tests.
 - [ ] Retire the old sidebar overlay approach.
 

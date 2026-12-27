@@ -52,8 +52,11 @@ Tab groups reuse that container mechanism:
       actor operation tracking; 4 shell tests (projection shows the group node
       with its children in order, visuals clamp/clear, add/remove/ungroup keep
       tabs open and drop empty groups, unknown ids rejected).
-- [ ] Desktop API: `#[tauri::command]` wrappers + regenerated TypeScript
-      bindings for the group commands.
+- [x] Desktop API: `tab_group_create`, `tab_group_add`, `tab_group_remove`,
+      `tab_group_ungroup`, `tab_group_set_visuals`, `tab_group_move` Tauri
+      commands (`CallerPolicy::Main`, bounded canonical ULID ids, title size cap),
+      registered in `collect_commands!`; TypeScript bindings regenerated
+      (`tabGroupCreate` … `tabGroupMove`). desktop 469 tests pass, clippy clean.
 - [ ] Sidebar UI: `GroupRow.svelte` header (pill, colour dot, chevron, rename,
       colour menu), member indentation, collapse hides children only.
 - [ ] Drag & drop: drag a tab into/out of a group node, drag a whole group

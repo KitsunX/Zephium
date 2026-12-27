@@ -2084,6 +2084,12 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             tabs_activate,
             tabs_close,
             tabs_set_essential,
+            tab_group_create,
+            tab_group_add,
+            tab_group_remove,
+            tab_group_ungroup,
+            tab_group_set_visuals,
+            tab_group_move,
             essentials_keep,
             essentials_release,
             profile_rename,
@@ -3246,6 +3252,178 @@ fn tabs_set_essential(
             essential,
             before,
         },
+    )
+}
+
+/// The most tabs one group command may address at once; the shell clamps the
+/// actual grouping to the focused space.
+const MAX_GROUP_TABS: usize = 1024;
+/// Group titles are cleaned to `MAX_SESSION_NAME_CHARS` by the core; the IPC
+/// boundary only rejects obviously oversized input (up to 4 bytes per char).
+const MAX_GROUP_TITLE_BYTES: usize = 4 * 256;
+
+fn parse_group_id(value: &str) -> Option<ItemId> {
+    if !bounded(value, MAX_ITEM_ID_BYTES) {
+        return None;
+    }
+    ItemId::parse(value).filter(|id| id.to_string() == value)
+}
+
+fn parse_group_tab_ids(values: &[String]) -> Option<Vec<ItemId>> {
+    if values.len() > MAX_GROUP_TABS {
+        return None;
+    }
+    values
+        .iter()
+        .map(|value| {
+            if !bounded(value, MAX_ITEM_ID_BYTES) {
+                return None;
+            }
+            ItemId::parse(value).filter(|id| id.to_string() == *value)
+        })
+        .collect()
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_create(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    tabs: Vec<String>,
+    color: u8,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_create") {
+        return rejected_operation();
+    }
+    let Some(tabs) = parse_group_tab_ids(&tabs) else {
+        return rejected_operation();
+    };
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::AddToNewGroup { tabs, color },
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_add(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    tabs: Vec<String>,
+    group: String,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_add") {
+        return rejected_operation();
+    }
+    let Some(tabs) = parse_group_tab_ids(&tabs) else {
+        return rejected_operation();
+    };
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::AddToExistingGroup { tabs, group },
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_remove(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    tabs: Vec<String>,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_remove") {
+        return rejected_operation();
+    }
+    let Some(tabs) = parse_group_tab_ids(&tabs) else {
+        return rejected_operation();
+    };
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::RemoveFromGroup { tabs },
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_ungroup(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    group: String,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_ungroup") {
+        return rejected_operation();
+    }
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    dispatch_operation(caller.app_handle(), &shell, Command::Ungroup { group })
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_set_visuals(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    group: String,
+    title: Option<String>,
+    color: Option<u8>,
+    collapsed: Option<bool>,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_set_visuals") {
+        return rejected_operation();
+    }
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    if title
+        .as_deref()
+        .is_some_and(|title| !bounded(title, MAX_GROUP_TITLE_BYTES))
+    {
+        return rejected_operation();
+    }
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::SetTabGroupVisuals {
+            group,
+            title,
+            color,
+            collapsed,
+        },
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+fn tab_group_move(
+    caller: WebviewWindow,
+    shell: State<'_, Handle>,
+    group: String,
+    before: Option<String>,
+) -> zephium_ipc::OperationAdmission {
+    if !authorize(&caller, CallerPolicy::Main, "tab_group_move") {
+        return rejected_operation();
+    }
+    let Some(group) = parse_group_id(&group) else {
+        return rejected_operation();
+    };
+    let before = match before {
+        Some(value) => match parse_group_id(&value) {
+            Some(id) => Some(id),
+            None => return rejected_operation(),
+        },
+        None => None,
+    };
+    dispatch_operation(
+        caller.app_handle(),
+        &shell,
+        Command::MoveGroupTo { group, before },
     )
 }
 

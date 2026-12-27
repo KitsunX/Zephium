@@ -256,6 +256,12 @@ export const commands = {
 	tabsActivate: (id: string) => __TAURI_INVOKE<OperationAdmission>("tabs_activate", { id }),
 	tabsClose: (id: string) => __TAURI_INVOKE<OperationAdmission>("tabs_close", { id }),
 	tabsSetEssential: (id: string, essential: boolean, before: string | null) => __TAURI_INVOKE<OperationAdmission>("tabs_set_essential", { id, essential, before }),
+	tabGroupCreate: (tabs: string[], color: number) => __TAURI_INVOKE<OperationAdmission>("tab_group_create", { tabs, color }),
+	tabGroupAdd: (tabs: string[], group: string) => __TAURI_INVOKE<OperationAdmission>("tab_group_add", { tabs, group }),
+	tabGroupRemove: (tabs: string[]) => __TAURI_INVOKE<OperationAdmission>("tab_group_remove", { tabs }),
+	tabGroupUngroup: (group: string) => __TAURI_INVOKE<OperationAdmission>("tab_group_ungroup", { group }),
+	tabGroupSetVisuals: (group: string, title: string | null, color: number | null, collapsed: boolean | null) => __TAURI_INVOKE<OperationAdmission>("tab_group_set_visuals", { group, title, color, collapsed }),
+	tabGroupMove: (group: string, before: string | null) => __TAURI_INVOKE<OperationAdmission>("tab_group_move", { group, before }),
 	/**
 	 *  Onboarding keeps a site by its catalog id; native owns the address and
 	 *  the mark, so chrome can never pin an arbitrary URL through this path.
@@ -3167,7 +3173,12 @@ export type SidebarMenuExtension = {
  *  into [`ItemsState::tabs`]. The node id and tab id intentionally match, but
  *  the explicit reference keeps consumers from inferring that invariant.
  */
-export type SidebarNodeKindView = { type: "folder"; name: string } | { type: "group"; title: string | null; color: number; collapsed: boolean } | { type: "tab"; tab_id: string };
+export type SidebarNodeKindView = { type: "folder"; name: string } |
+/**
+ *  A tab group header. Member tabs are its children in the sidebar tree;
+ *  `title: None` renders an unnamed group.
+ */
+{ type: "group"; title: string | null; color: number; collapsed: boolean } | { type: "tab"; tab_id: string };
 
 /**
  *  One pre-order entry in the focused sidebar tree. Parents always precede

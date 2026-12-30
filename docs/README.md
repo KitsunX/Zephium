@@ -65,3 +65,12 @@ controls product intent.
 - [Security maintenance](security-maintenance.md): recurring security and engine-floor checks.
 - [Release engineering](../.github/RELEASE.md): building, signing and publishing releases.
 - [Frame guide](../frame/README.md): layout of the Svelte frontend.
+
+## Historical qualification evidence
+
+Dated security/QA review documents are evidence for their named revision and platform, not declarations of the current release. Preserve the original paths for references and release tooling.
+
+- [Windows WebView2 security review, 2026-10-02](windows-webview2-security-review-2026-10-02.md)
+- [2026-10-06](windows-webview2-security-review-2026-10-06.md), [2026-10-24](windows-webview2-security-review-2026-10-24.md), [2026-11-02](windows-webview2-security-review-2026-11-02.md)
+
+For present guarantees start with the [security model](security-model.md) and [security maintenance](security-maintenance.md). Active `eval/` and test harnesses remain in the qualification path.

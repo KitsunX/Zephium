@@ -67,6 +67,8 @@ One switch away is **Work**. Your work already happens in the browser, where
 your tabs, logins and history are. Work brings agents there instead of asking
 you to move somewhere else, and lets you watch them do it.
 
+> **Fork note:** this repository is a fork of [zephium-browser/Zephium](https://github.com/zephium-browser/Zephium). Product, release and platform links in the original README refer to upstream. [Local documentation index](docs/README.md) distinguishes current architecture from dated qualification evidence.
+
 ## Work
 
 Describe an outcome in your own words: plan a trip, compare vendors, design a
